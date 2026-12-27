@@ -169,12 +169,163 @@ const ALLERGEN_LABEL: Record<string, string> = {
   egg: "Egg",
 };
 
-const THINKING_PHRASES = [
-  "Sniffing out safe kitchens nearby…",
-  "Double-checking allergens & spice levels…",
-  "Matching your budget & fastest ETA…",
-  "Curating the tastiest picks for you…",
-];
+const FOOD_INTENT_RE =
+  /\b(order|food|eat|khana|mangwa|bhook|hungry|lunch|dinner|breakfast|snack|nashta|chai|spicy|teekha|mild|sweet|dessert|biryani|dosa|idli|paneer|curry|pizza|burger|noodle|rice|thali|roti|naan|prawn|chicken|mutton|veg|jain|egg|allerg|peanut|shellfish|dairy|gluten|budget|price|under|₹|rs|inr|menu|kitchen|restaurant|eta|fast|jaldi|deliver|cart|basket|cancel|track|reorder|usual|preview|confirm|yes|no|swap|change)\b/i;
+
+const GREETING_RE =
+  /\b(hi|hello|hey|heya|yo|namaste|namaskar|hola|sup|good\s*(morning|afternoon|evening|night)|kaise\s*ho|kya\s*haal)\b/i;
+
+const BANTER_RE =
+  /\b(gf|bf|girlfriend|boyfriend|shaadi|pyaar|pyar|love|crush|single|marry|dil|joke|funny|bore|bored|roast|flirt|date|ex|breakup)\b/i;
+
+const THANKS_RE =
+  /\b(thank|thanks|thx|shukriya|dhanyavaad|awesome|amazing|nice|great|best|mast|superb|cool|brilliant|op|lit)\b/i;
+
+const META_RE =
+  /\b(help|who are you|what can you|how does|features|kya kar|kaun ho|kaise kaam)\b/i;
+
+function pickForText(options: string[], seedText: string): string {
+  let hash = 0;
+  for (let i = 0; i < seedText.length; i++) {
+    hash = (hash * 31 + seedText.charCodeAt(i)) | 0;
+  }
+  return options[Math.abs(hash) % options.length];
+}
+
+function getSmartThinkingLabel(
+  toolCalls: ToolTraceItem[] | undefined,
+  prevUserText: string,
+  elapsedSec: number,
+  userCity?: string
+): string {
+  const list = toolCalls ?? [];
+  const pending = list.find((tc) => tc.pending);
+
+  // 1. Live active MCP tool call — always reflect real backend work
+  if (pending) {
+    const a = pending.args ?? {};
+    const city = String(a.city || userCity || "your city");
+    switch (pending.name) {
+      case "search_restaurants":
+        return a.query
+          ? `Scouting “${String(a.query)}” spots in ${city}…`
+          : `Finding safe open kitchens in ${city}…`;
+      case "get_menu":
+        return "Peeking at prices, spice levels & allergens…";
+      case "add_to_cart":
+        if (a.clear_cart) return "Giving your basket a fresh clean plate…";
+        return a.quantity === 0
+          ? "Taking that dish off your plate…"
+          : "Running safety checks & updating your basket…";
+      case "view_cart":
+        return "Checking what’s sizzling in your basket…";
+      case "preview_order":
+        return "Final check: diet shield, allergens & budget…";
+      case "place_order":
+        return "Sending your feast straight to the kitchen…";
+      case "track_order":
+        return "Checking live vibes from the kitchen…";
+      case "cancel_order":
+        return "Cancelling gently & starting your refund…";
+      default:
+        return "Checking in with Twiggy kitchens…";
+    }
+  }
+
+  // 2. Tools already ran — narrate what actually happened while writing reply
+  if (list.length > 0) {
+    const last = list[list.length - 1];
+    const hasGuardrail = list.some(
+      (tc) =>
+        tc.isError ||
+        tc.result?.status === "HIGH_VALUE_RECONFIRMATION_REQUIRED" ||
+        Boolean(tc.result?.blocked_query_notice)
+    );
+    if (hasGuardrail) return "Safety shield caught something — plating safe swaps…";
+    if (last.name === "place_order" && !last.isError)
+      return "Order locked in — plating your confirmation…";
+    if (last.name === "preview_order" && !last.isError)
+      return "All green — folding your Golden Ticket…";
+    if (last.name === "search_restaurants") {
+      const count =
+        last.result?.total_matching_restaurants ?? last.result?.restaurants?.length;
+      if (count === 0) return "Tricky craving! Cooking up smart alternatives…";
+      if (typeof count === "number")
+        return `Tasting ${count} safe ${count === 1 ? "pick" : "picks"} to recommend…`;
+    }
+    if (last.name === "add_to_cart") return "Basket updated — adding the finishing touch…";
+    return "Plating the final details for you…";
+  }
+
+  // 3. No tools called yet — witty, warm, honest personality matched to intent
+  if (FOOD_INTENT_RE.test(prevUserText)) {
+    if (elapsedSec >= 6) return "Slow-cooking the best pick — almost served…";
+    if (elapsedSec >= 2) return "Sizing up the tastiest move for your plate…";
+    return pickForText(
+      [
+        "Catching the vibe of your craving…",
+        "Tuning the spice radar to your taste…",
+        "Listening closely to your appetite…",
+      ],
+      prevUserText
+    );
+  }
+
+  if (GREETING_RE.test(prevUserText)) {
+    if (elapsedSec >= 3) return "Serving up a warm hello…";
+    return pickForText(
+      [
+        "Polishing the magic lamp for you…",
+        "Namaste! Genie’s lamp is glowing…",
+        "Hey there — waking up the spice genie…",
+      ],
+      prevUserText
+    );
+  }
+
+  if (BANTER_RE.test(prevUserText)) {
+    if (elapsedSec >= 3) return "Adding a pinch of masala to this comeback…";
+    return pickForText(
+      [
+        "Ooh, spicy off-menu question! One sec…",
+        "Even the Genie grinned at that one…",
+        "Stirring up a charming comeback…",
+      ],
+      prevUserText
+    );
+  }
+
+  if (THANKS_RE.test(prevUserText)) {
+    return pickForText(
+      [
+        "Aw, blushing in saffron over here…",
+        "Always happy to serve — one warm sec…",
+      ],
+      prevUserText
+    );
+  }
+
+  if (META_RE.test(prevUserText)) {
+    return pickForText(
+      [
+        "Unrolling the Genie’s secret menu…",
+        "Opening the spice cabinet of tricks…",
+      ],
+      prevUserText
+    );
+  }
+
+  if (elapsedSec >= 6) return "Slow-simmering a thoughtful answer — almost there…";
+  if (elapsedSec >= 2) return "Letting that idea simmer for a sec…";
+  return pickForText(
+    [
+      "Rubbing the magic lamp…",
+      "Summoning a pinch of Genie magic…",
+      "Warming up a witty reply…",
+    ],
+    prevUserText
+  );
+}
 
 const ROULETTE_CRAVINGS = [
   "Surprise me with a top-rated spicy dinner under ₹350",
@@ -206,7 +357,7 @@ export default function GeniePage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
-  const [thinkingIdx, setThinkingIdx] = useState(0);
+  const [thinkingSec, setThinkingSec] = useState(0);
 
   // Connection & UI state
   const [backendStatus, setBackendStatus] = useState<"checking" | "online" | "offline">(
@@ -289,15 +440,16 @@ export default function GeniePage() {
     } catch {}
   }, [ttsEnabled, soundFxEnabled, voiceLang, voiceURI, speechRate]);
 
-  // Cycle culinary thinking status while streaming
+  // Track elapsed wait seconds while streaming (drives smart, honest status text)
   useEffect(() => {
     if (!isStreaming) {
-      setThinkingIdx(0);
+      setThinkingSec(0);
       return;
     }
+    const started = Date.now();
     const t = setInterval(() => {
-      setThinkingIdx((i) => (i + 1) % THINKING_PHRASES.length);
-    }, 1800);
+      setThinkingSec(Math.floor((Date.now() - started) / 1000));
+    }, 500);
     return () => clearInterval(t);
   }, [isStreaming]);
 
@@ -1951,9 +2103,25 @@ export default function GeniePage() {
                     ) : m.content ? (
                       <MarkdownMessage content={m.content} />
                     ) : isStreaming && idx === messages.length - 1 ? (
-                      <div className="flex items-center gap-2.5 py-0.5 text-xs font-medium text-ink-secondary">
-                        <EqualizerBars className="text-saffron" />
-                        <span>{THINKING_PHRASES[thinkingIdx]}</span>
+                      <div className="flex min-h-[22px] items-center justify-between gap-3 py-0.5 text-xs font-medium text-ink-secondary">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <EqualizerBars className="shrink-0 text-saffron" />
+                          <span className="truncate">
+                            {getSmartThinkingLabel(
+                              m.toolCalls,
+                              idx > 0 && messages[idx - 1]?.role === "user"
+                                ? messages[idx - 1].content
+                                : "",
+                              thinkingSec,
+                              user?.city
+                            )}
+                          </span>
+                        </div>
+                        {thinkingSec >= 3 && (
+                          <span className="shrink-0 font-mono text-[10px] text-ink-muted tabular-nums">
+                            {thinkingSec}s
+                          </span>
+                        )}
                       </div>
                     ) : null}
 
