@@ -579,7 +579,10 @@ export default function GeniePage() {
   }, [token, cart?.group_code]);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    chatEndRef.current?.scrollIntoView({
+      behavior: isStreaming ? "auto" : "smooth",
+      block: "end",
+    });
   }, [messages, isStreaming, activeOrder?.status]);
 
   // Clean up mic stream on unmount
@@ -1756,7 +1759,7 @@ export default function GeniePage() {
           </div>
 
           {/* Messages Stream */}
-          <div className="relative z-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4 md:px-6">
+          <div className="relative z-0 flex-1 space-y-3.5 overflow-y-auto px-4 pb-8 pt-4 md:px-6">
             {messages.length === 0 && !isBootstrapping && (
               <div className="animate-fade-up mx-auto my-auto flex min-h-full max-w-xl items-center justify-center py-2">
                 <div className="relative w-full overflow-hidden rounded-3xl border border-line bg-surface/90 p-5 shadow-warm-lg backdrop-blur-xl sm:p-7">
@@ -2066,7 +2069,7 @@ export default function GeniePage() {
               </div>
             )}
 
-            <div ref={chatEndRef} />
+            <div ref={chatEndRef} className="h-4 shrink-0" />
           </div>
 
           {/* Composer + Live Voice Dock */}

@@ -61,47 +61,47 @@ export function CulinaryAtelierBg({
     >
       {/* Floating warm spice bokeh orbs */}
       <div
-        className={`absolute -left-24 -top-24 h-[420px] w-[420px] animate-drift-slow rounded-full bg-gradient-to-br from-orange-400/20 via-amber-300/12 to-transparent blur-3xl dark:from-orange-500/22 dark:via-rose-500/10 ${orbOpacity}`}
+        className={`absolute -left-24 -top-24 h-[440px] w-[440px] animate-drift-slow rounded-full bg-gradient-to-br from-orange-400/25 via-amber-300/16 to-transparent blur-3xl dark:from-orange-500/26 dark:via-rose-500/12 ${orbOpacity}`}
       />
       <div
-        className={`absolute -right-28 top-1/4 h-[380px] w-[380px] animate-drift-reverse rounded-full bg-gradient-to-bl from-rose-400/16 via-orange-300/10 to-transparent blur-3xl dark:from-rose-500/18 dark:via-amber-500/10 ${orbOpacity}`}
+        className={`absolute -right-28 top-1/4 h-[400px] w-[400px] animate-drift-reverse rounded-full bg-gradient-to-bl from-rose-400/20 via-orange-300/14 to-transparent blur-3xl dark:from-rose-500/22 dark:via-amber-500/12 ${orbOpacity}`}
       />
       <div
-        className={`absolute -bottom-32 left-1/3 h-[440px] w-[440px] animate-drift-slow rounded-full bg-gradient-to-tr from-emerald-400/14 via-amber-200/10 to-transparent blur-3xl dark:from-emerald-500/15 dark:via-teal-400/8 ${orbOpacity}`}
+        className={`absolute -bottom-32 left-1/3 h-[460px] w-[460px] animate-drift-slow rounded-full bg-gradient-to-tr from-emerald-400/18 via-amber-200/14 to-transparent blur-3xl dark:from-emerald-500/18 dark:via-teal-400/10 ${orbOpacity}`}
         style={{ animationDelay: "-5s" }}
       />
 
       {/* Interactive candlelight cursor glow */}
       <div
         ref={glowRef}
-        className="hidden h-[560px] w-[560px] rounded-full opacity-55 transition-opacity duration-500 md:block dark:opacity-75"
+        className="hidden h-[560px] w-[560px] rounded-full opacity-65 transition-opacity duration-500 md:block dark:opacity-80"
         style={{
           background:
-            "radial-gradient(circle, rgba(249,115,22,0.11) 0%, rgba(225,29,72,0.04) 40%, transparent 72%)",
+            "radial-gradient(circle, rgba(249,115,22,0.14) 0%, rgba(225,29,72,0.05) 42%, transparent 72%)",
           willChange: "transform",
         }}
       />
 
-      {/* Delicate rotating mandala watermark — top right */}
+      {/* Crisp rotating mandala wheel — top right */}
       <svg
         viewBox="0 0 260 260"
         fill="none"
-        className="absolute -right-24 -top-24 h-[320px] w-[320px] animate-spin-ultra-slow text-saffron opacity-[0.065] dark:opacity-[0.085]"
+        className="absolute -right-20 -top-16 h-[320px] w-[320px] animate-spin-ultra-slow text-saffron opacity-[0.20] drop-shadow-sm dark:opacity-[0.24]"
       >
         <MandalaRosette />
       </svg>
 
-      {/* Delicate rotating mandala watermark — bottom left */}
+      {/* Crisp rotating mandala wheel — bottom left (lifted above composer bar) */}
       <svg
         viewBox="0 0 260 260"
         fill="none"
-        className="absolute -bottom-28 -left-28 h-[360px] w-[360px] animate-spin-ultra-slow-reverse text-cardamom opacity-[0.055] dark:opacity-[0.07]"
+        className="absolute -left-20 bottom-10 h-[340px] w-[340px] animate-spin-ultra-slow-reverse text-saffron/90 opacity-[0.22] drop-shadow-sm dark:text-cardamom dark:opacity-[0.26]"
       >
         <MandalaRosette />
       </svg>
 
       {/* Tactile editorial paper grain overlay */}
-      <div className="atelier-grain absolute inset-0 opacity-[0.032] dark:opacity-[0.05]" />
+      <div className="atelier-grain absolute inset-0 opacity-[0.035] dark:opacity-[0.05]" />
     </div>
   );
 }
@@ -110,23 +110,32 @@ function MandalaRosette() {
   const petals = Array.from({ length: 12 }, (_, i) => i * 30);
   const innerPetals = Array.from({ length: 12 }, (_, i) => i * 30 + 15);
   return (
-    <g transform="translate(130 130)" stroke="currentColor" strokeWidth="1">
-      <circle r="118" strokeDasharray="3 6" />
-      <circle r="102" />
-      <circle r="76" strokeDasharray="2 5" />
-      <circle r="48" />
-      <circle r="22" />
-      <circle r="6" fill="currentColor" />
+    <g transform="translate(130 130)" stroke="currentColor" strokeWidth="1.45">
+      <circle r="118" strokeDasharray="4 6" strokeWidth="1.6" />
+      <circle r="102" strokeWidth="1.4" />
+      <circle r="76" strokeDasharray="3 5" strokeWidth="1.25" />
+      <circle r="48" strokeWidth="1.4" />
+      <circle r="22" strokeWidth="1.4" fill="currentColor" fillOpacity="0.08" />
+      <circle r="6.5" fill="currentColor" />
       {petals.map((deg) => (
         <g key={`o-${deg}`} transform={`rotate(${deg})`}>
-          <path d="M0 -102 C14 -84, 14 -64, 0 -48 C-14 -64, -14 -84, 0 -102 Z" />
-          <circle cx="0" cy="-110" r="2.2" fill="currentColor" />
+          <path
+            d="M0 -102 C15 -84, 15 -64, 0 -48 C-15 -64, -15 -84, 0 -102 Z"
+            fill="currentColor"
+            fillOpacity="0.07"
+          />
+          <circle cx="0" cy="-110" r="2.8" fill="currentColor" />
         </g>
       ))}
       {innerPetals.map((deg) => (
         <g key={`i-${deg}`} transform={`rotate(${deg})`}>
-          <path d="M0 -72 C9 -58, 9 -36, 0 -24 C-9 -36, -9 -58, 0 -72 Z" strokeWidth="0.9" />
-          <line x1="0" y1="-22" x2="0" y2="-10" strokeWidth="0.8" />
+          <path
+            d="M0 -72 C10 -58, 10 -36, 0 -24 C-10 -36, -10 -58, 0 -72 Z"
+            strokeWidth="1.15"
+            fill="currentColor"
+            fillOpacity="0.05"
+          />
+          <line x1="0" y1="-22" x2="0" y2="-10" strokeWidth="1.1" />
         </g>
       ))}
     </g>

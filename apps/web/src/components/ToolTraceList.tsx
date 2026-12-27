@@ -223,14 +223,17 @@ export function ToolTraceList({ toolCalls, modelUsed }: ToolTraceListProps) {
       Boolean(tc.result?.blocked_query_notice)
   );
 
-  const showSteps = groupOpen || hasPending;
+  // Keep collapsed at a fixed single-line height during tool streaming to prevent vertical layout bounce.
+  // Only expand when the user explicitly clicks the trace pill.
+  const showSteps = groupOpen;
+  const activeStep = toolCalls.find((tc) => tc.pending) ?? toolCalls[toolCalls.length - 1];
 
   return (
-    <div className="mb-3 overflow-hidden rounded-xl border border-line bg-elevated/85">
+    <div className="relative mb-3 overflow-hidden rounded-xl border border-line bg-elevated/85">
       <button
         type="button"
         onClick={() => setGroupOpen((v) => !v)}
-        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs transition hover:bg-muted/60"
+        className="flex h-[38px] w-full items-center justify-between gap-2 px-3 text-left text-xs transition hover:bg-muted/60"
       >
         <div className="flex min-w-0 items-center gap-2">
           {showSteps ? (
@@ -247,12 +250,16 @@ export function ToolTraceList({ toolCalls, modelUsed }: ToolTraceListProps) {
           )}
           <span className="truncate font-semibold text-ink-secondary">
             {hasPending
-              ? summarizeToolCall(toolCalls[toolCalls.length - 1]).title
+              ? summarizeToolCall(activeStep).title
               : `${toolCalls.length} MCP safety ${toolCalls.length === 1 ? "check" : "checks"}`}
           </span>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {!hasPending && (
+          {hasPending ? (
+            <span className="rounded-full bg-saffron-soft px-2 py-0.5 font-mono text-[10px] font-bold text-saffron tabular-nums">
+              {toolCalls.filter((tc) => !tc.pending).length + 1}/{toolCalls.length}
+            </span>
+          ) : (
             <span
               className={`rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide ${
                 hasBlocked
@@ -263,11 +270,20 @@ export function ToolTraceList({ toolCalls, modelUsed }: ToolTraceListProps) {
               {hasBlocked ? "Guardrail" : "Verified"}
             </span>
           )}
-          {totalMs > 0 && (
-            <span className="font-mono text-[10px] text-ink-muted">{totalMs}ms</span>
+          {!hasPending && totalMs > 0 && (
+            <span className="font-mono text-[10px] text-ink-muted tabular-nums">
+              {totalMs}ms
+            </span>
           )}
         </div>
       </button>
+
+      {/* Subtle fixed-height streaming shimmer line — zero height shift */}
+      {hasPending && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] overflow-hidden bg-saffron/15">
+          <div className="h-full w-full aurora-hairline animate-aurora-flow" />
+        </div>
+      )}
 
       {showSteps && (
         <div className="divide-y divide-line border-t border-line">
