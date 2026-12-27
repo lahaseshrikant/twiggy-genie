@@ -2,13 +2,109 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  background-color: #080c14;
-  color: #f1f5f9;
-  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+/* -------------------------------------------------------------------------- */
+/*  Twiggy Genie Design System                                                */
+/*  Light: Warm Saffron Paper   |   Dark: Midnight Tandoor                    */
+/* -------------------------------------------------------------------------- */
+
+:root {
+  color-scheme: light;
+  --bg-canvas: 251 247 241;       /* #FBF7F1 Warm ivory parchment */
+  --bg-surface: 255 255 255;      /* #FFFFFF Porcelain */
+  --bg-elevated: 255 252 248;     /* #FFFCF8 Warm cream card */
+  --bg-muted: 243 236 226;        /* #F3ECE2 Toasted oat */
+
+  --text-primary: 31 22 18;       /* #1F1612 Roasted espresso */
+  --text-secondary: 92 74 62;     /* #5C4A3E Warm cacao */
+  --text-muted: 138 119 105;      /* #8A7769 Chai taupe */
+
+  --border-line: 232 222 208;     /* #E8DED0 Sandstone */
+  --border-strong: 212 197 178;   /* #D4C5B2 Ginger border */
+
+  --accent-saffron: 234 88 12;    /* #EA580C Vibrant saffron-orange */
+  --accent-saffron-soft: 255 237 213;
+  --accent-saffron-glow: 249 115 22;
+
+  --accent-cardamom: 5 150 105;   /* #059669 Fresh cardamom emerald */
+  --accent-cardamom-soft: 209 250 229;
+
+  --accent-turmeric: 217 119 6;   /* #D97706 Golden turmeric */
+  --accent-turmeric-soft: 254 243 199;
+
+  --accent-chili: 225 29 72;      /* #E11D48 Chili rose */
+  --accent-chili-soft: 255 228 230;
 }
 
-/* Custom subtle scrollbars for chat & sidebar */
+.dark {
+  color-scheme: dark;
+  --bg-canvas: 14 10 9;           /* #0E0A09 Midnight tandoor charcoal */
+  --bg-surface: 23 17 14;         /* #17110E Smoked espresso */
+  --bg-elevated: 33 25 20;        /* #211914 Roasted clove */
+  --bg-muted: 43 33 27;           /* #2B211B Toasted card surface */
+
+  --text-primary: 251 245 238;    /* #FBF5EE Warm cream ink */
+  --text-secondary: 209 194 180;  /* #D1C2B4 Oat latte */
+  --text-muted: 150 132 117;      /* #968475 Cardamom ash */
+
+  --border-line: 48 37 30;        /* #30251E Ember hairline */
+  --border-strong: 71 55 44;      /* #47372C Warm bronze */
+
+  --accent-saffron: 251 113 36;   /* #FB7124 Glowing saffron */
+  --accent-saffron-soft: 56 26 12;
+  --accent-saffron-glow: 255 138 61;
+
+  --accent-cardamom: 52 211 153;  /* #34D399 Luminous mint-cardamom */
+  --accent-cardamom-soft: 11 45 34;
+
+  --accent-turmeric: 251 191 36;  /* #FBBF24 Saffron gold */
+  --accent-turmeric-soft: 56 38 9;
+
+  --accent-chili: 251 113 133;    /* #FB7185 Warm chili */
+  --accent-chili-soft: 60 19 29;
+}
+
+html {
+  background-color: rgb(var(--bg-canvas));
+  color: rgb(var(--text-primary));
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+body {
+  background-color: rgb(var(--bg-canvas));
+  color: rgb(var(--text-primary));
+  font-family: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  text-rendering: optimizeLegibility;
+}
+
+/* Warm atmospheric mesh behind chat & group pages */
+.genie-canvas-bg {
+  background-color: rgb(var(--bg-canvas));
+  background-image:
+    radial-gradient(900px 420px at 12% -6%, rgba(249, 115, 22, 0.10), transparent 62%),
+    radial-gradient(720px 380px at 92% 6%, rgba(225, 29, 72, 0.06), transparent 60%),
+    radial-gradient(640px 340px at 50% 108%, rgba(16, 185, 129, 0.06), transparent 60%);
+}
+
+.dark .genie-canvas-bg {
+  background-image:
+    radial-gradient(900px 420px at 12% -6%, rgba(249, 115, 22, 0.14), transparent 62%),
+    radial-gradient(720px 380px at 92% 8%, rgba(225, 29, 72, 0.09), transparent 58%),
+    radial-gradient(640px 340px at 50% 108%, rgba(16, 185, 129, 0.08), transparent 62%);
+}
+
+/* Subtle ticket/receipt perforation edge on preview cards */
+.receipt-divider {
+  background-image: linear-gradient(
+    to right,
+    rgb(var(--border-strong)) 50%,
+    rgba(255, 255, 255, 0) 0%
+  );
+  background-position: bottom;
+  background-size: 10px 1px;
+  background-repeat: repeat-x;
+}
+
+/* Custom subtle scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -19,15 +115,18 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.3);
+  background: rgba(138, 119, 105, 0.28);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.5);
+  background: rgba(138, 119, 105, 0.48);
 }
 
-/* Clean Markdown typography inside Genie bubbles */
+/* Clean Markdown typography inside Genie bubbles (Theme-aware) */
+.genie-markdown {
+  color: rgb(var(--text-primary));
+}
 .genie-markdown p {
   margin-bottom: 0.5rem;
 }
@@ -45,64 +144,81 @@ body {
   margin: 0.4rem 0;
 }
 .genie-markdown li {
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.28rem;
+}
+.genie-markdown li::marker {
+  color: rgb(var(--accent-saffron));
 }
 .genie-markdown strong {
-  color: #f8fafc;
-  font-weight: 600;
+  color: rgb(var(--text-primary));
+  font-weight: 700;
 }
 .genie-markdown em {
-  color: #cbd5e1;
+  color: rgb(var(--text-secondary));
 }
 .genie-markdown h1,
 .genie-markdown h2,
 .genie-markdown h3 {
-  color: #f8fafc;
+  color: rgb(var(--text-primary));
+  font-family: var(--font-bricolage), var(--font-jakarta), sans-serif;
   font-weight: 700;
-  margin-top: 0.65rem;
+  margin-top: 0.7rem;
   margin-bottom: 0.35rem;
 }
 .genie-markdown h3 {
-  font-size: 0.92rem;
+  font-size: 0.94rem;
 }
 .genie-markdown code {
-  background: rgba(30, 41, 59, 0.9);
-  border: 1px solid rgba(71, 85, 105, 0.4);
-  border-radius: 0.35rem;
-  padding: 0.08rem 0.35rem;
+  background: rgb(var(--accent-saffron-soft));
+  border: 1px solid rgb(var(--border-line));
+  border-radius: 0.4rem;
+  padding: 0.08rem 0.38rem;
+  font-family: var(--font-jetbrains), monospace;
   font-size: 0.8em;
-  color: #fdba74;
+  color: rgb(var(--accent-saffron));
 }
 .genie-markdown table {
   width: 100%;
   border-collapse: collapse;
-  margin: 0.6rem 0;
+  margin: 0.65rem 0;
   font-size: 0.78rem;
   display: block;
   overflow-x: auto;
+  border-radius: 0.75rem;
 }
 .genie-markdown th,
 .genie-markdown td {
-  border: 1px solid rgba(51, 65, 85, 0.8);
-  padding: 0.4rem 0.6rem;
+  border: 1px solid rgb(var(--border-line));
+  padding: 0.45rem 0.65rem;
   text-align: left;
   white-space: nowrap;
 }
 .genie-markdown th {
-  background: rgba(15, 23, 42, 0.95);
-  color: #cbd5e1;
-  font-weight: 600;
+  background: rgb(var(--bg-muted));
+  color: rgb(var(--text-secondary));
+  font-weight: 700;
 }
 .genie-markdown tr:nth-child(even) td {
-  background: rgba(15, 23, 42, 0.35);
+  background: rgb(var(--bg-muted) / 0.35);
 }
 .genie-markdown blockquote {
-  border-left: 3px solid #f97316;
-  padding-left: 0.75rem;
-  margin: 0.5rem 0;
-  color: #cbd5e1;
+  border-left: 3px solid rgb(var(--accent-saffron));
+  padding: 0.15rem 0 0.15rem 0.75rem;
+  margin: 0.55rem 0;
+  color: rgb(var(--text-secondary));
+  background: rgb(var(--accent-saffron-soft) / 0.35);
+  border-radius: 0 0.5rem 0.5rem 0;
 }
 .genie-markdown hr {
-  border-color: rgba(51, 65, 85, 0.6);
-  margin: 0.65rem 0;
+  border-color: rgb(var(--border-line));
+  margin: 0.7rem 0;
+}
+
+/* Hide scrollbars cleanly for horizontal pill strips */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

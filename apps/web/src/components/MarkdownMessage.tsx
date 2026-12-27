@@ -14,7 +14,7 @@ export function MarkdownMessage({ content }: MarkdownMessageProps) {
   if (!safeContent) return null;
 
   return (
-    <div className="genie-markdown text-sm leading-relaxed text-slate-100">
+    <div className="genie-markdown text-[14px] leading-relaxed text-ink">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         skipHtml
@@ -24,7 +24,7 @@ export function MarkdownMessage({ content }: MarkdownMessageProps) {
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-orange-400 underline decoration-orange-500/40 underline-offset-2 hover:text-orange-300"
+              className="font-semibold text-saffron underline decoration-saffron/40 underline-offset-2 transition hover:decoration-saffron"
             >
               {children}
             </a>

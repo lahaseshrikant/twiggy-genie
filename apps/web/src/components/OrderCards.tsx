@@ -4,9 +4,11 @@ import React from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ChefHat,
   Clock,
   MapPin,
   ShieldCheck,
+  Sparkles,
   Truck,
   XCircle,
 } from "lucide-react";
@@ -14,7 +16,7 @@ import {
 const LIFECYCLE_STEPS = [
   { key: "PLACED", label: "Placed" },
   { key: "ACCEPTED", label: "Accepted" },
-  { key: "PREPARING", label: "Preparing" },
+  { key: "PREPARING", label: "Cooking" },
   { key: "OUT_FOR_DELIVERY", label: "On the way" },
   { key: "DELIVERED", label: "Delivered" },
 ];
@@ -36,37 +38,37 @@ export function OrderPreviewCard({
 }: OrderPreviewCardProps) {
   const items: any[] = Array.isArray(preview?.items) ? preview.items : [];
   return (
-    <div className="mt-3 rounded-xl border border-emerald-500/35 bg-gradient-to-br from-emerald-950/50 to-slate-950/90 p-3.5 text-xs shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="animate-fade-up mt-3 overflow-hidden rounded-2xl border border-cardamom/35 bg-gradient-to-br from-cardamom-soft/65 via-surface to-surface p-4 text-xs shadow-warm">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 receipt-divider">
         <div>
-          <div className="flex items-center gap-1.5 font-semibold text-emerald-300">
-            <ShieldCheck className="h-4 w-4" />
-            Diet &amp; Allergen Checks Passed
+          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cardamom">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            All Safety Checks Cleared
           </div>
-          <div className="mt-0.5 text-sm font-bold text-slate-100">
+          <div className="mt-1 font-display text-base font-extrabold text-ink">
             {preview.restaurant?.name || "Selected Kitchen"}
           </div>
         </div>
-        <div className="flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+        <div className="flex items-center gap-1 rounded-full bg-cardamom/15 px-2.5 py-1 text-[11px] font-bold text-cardamom">
           <Clock className="h-3 w-3" />
           ETA {preview.eta_minutes ?? "--"} min
         </div>
       </div>
 
       {items.length > 0 && (
-        <div className="mt-2.5 divide-y divide-slate-800/70 rounded-lg border border-slate-800/80 bg-slate-950/70 px-3 py-1">
+        <div className="my-3 space-y-1.5 rounded-xl border border-line bg-elevated/80 px-3 py-2">
           {items.map((item) => (
             <div
               key={item.dish_id}
-              className="flex items-center justify-between gap-2 py-1.5 text-[12px]"
+              className="flex items-center justify-between gap-2 py-0.5 text-[12px]"
             >
-              <span className="text-slate-200">
-                <span className="font-semibold text-orange-300">
+              <span className="text-ink">
+                <span className="mr-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-md bg-saffron-soft px-1 font-mono text-[11px] font-bold text-saffron">
                   {item.quantity}×
-                </span>{" "}
-                {item.name}
+                </span>
+                <span className="font-medium">{item.name}</span>
               </span>
-              <span className="font-medium text-slate-300">
+              <span className="font-mono font-semibold text-ink-secondary">
                 ₹{item.line_total ?? item.unit_price * item.quantity}
               </span>
             </div>
@@ -74,19 +76,19 @@ export function OrderPreviewCard({
         </div>
       )}
 
-      <div className="mt-2.5 flex items-center justify-between text-[11px] text-slate-400">
+      <div className="flex items-center justify-between text-[11px] text-ink-muted">
         <span className="flex min-w-0 items-center gap-1 truncate">
-          <MapPin className="h-3 w-3 shrink-0 text-slate-500" />
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-saffron" />
           <span className="truncate">{preview.delivery_address}</span>
         </span>
-        <span className="shrink-0 pl-2 text-sm font-bold text-slate-100">
-          Total ₹{preview.total_amount}
+        <span className="shrink-0 pl-2 font-display text-base font-extrabold text-ink">
+          ₹{preview.total_amount}
         </span>
       </div>
 
       {superseded ? (
-        <div className="mt-2.5 text-[11px] font-medium text-slate-500">
-          Preview superseded by a newer update or placed order.
+        <div className="mt-2.5 text-[11px] font-medium text-ink-muted">
+          Superseded by a newer preview or placed order.
         </div>
       ) : (
         <div className="mt-3 flex flex-wrap gap-2">
@@ -94,17 +96,18 @@ export function OrderPreviewCard({
             type="button"
             disabled={disabled}
             onClick={onConfirm}
-            className="flex-1 rounded-lg bg-emerald-500 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Confirm &amp; Place Order · ₹{preview.total_amount}
+            <Sparkles className="h-3.5 w-3.5" />
+            Confirm &amp; Place · ₹{preview.total_amount}
           </button>
           <button
             type="button"
             disabled={disabled}
             onClick={onModify}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
+            className="rounded-xl border border-line-strong bg-surface px-3.5 py-2.5 text-xs font-semibold text-ink-secondary transition hover:bg-muted disabled:opacity-50"
           >
-            Modify
+            Tweak
           </button>
         </div>
       )}
@@ -128,16 +131,18 @@ export function HighValueWarningCard({
   onCancel,
 }: HighValueWarningCardProps) {
   return (
-    <div className="mt-3 rounded-xl border border-amber-500/45 bg-gradient-to-br from-amber-950/45 to-slate-950/90 p-3.5 text-xs">
-      <div className="flex items-start gap-2">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+    <div className="animate-fade-up mt-3 rounded-2xl border border-turmeric/45 bg-gradient-to-br from-turmeric-soft/75 via-surface to-surface p-4 text-xs shadow-warm">
+      <div className="flex items-start gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-turmeric/20 text-turmeric">
+          <AlertTriangle className="h-4 w-4" />
+        </span>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-bold text-amber-300">
-            High-Value Order Verification · ₹{preview.total_amount}
+          <div className="font-display text-sm font-extrabold text-ink">
+            Big Feast Check · ₹{preview.total_amount}
           </div>
-          <p className="mt-0.5 text-[12px] text-amber-100/80">
-            Orders above ₹2,000 require an extra confirmation step to prevent
-            accidental charges.
+          <p className="mt-0.5 text-[12px] leading-relaxed text-ink-secondary">
+            Orders above ₹2,000 require an extra tap of approval so no surprise
+            feast slips through by accident.
           </p>
         </div>
       </div>
@@ -148,17 +153,17 @@ export function HighValueWarningCard({
             type="button"
             disabled={disabled}
             onClick={onReconfirm}
-            className="flex-1 rounded-lg bg-amber-400 px-3.5 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-300 disabled:opacity-50"
+            className="flex-1 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50"
           >
-            Re-Confirm ₹{preview.total_amount} Order
+            Yes, Re-Confirm ₹{preview.total_amount}
           </button>
           <button
             type="button"
             disabled={disabled}
             onClick={onCancel}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300 transition hover:bg-slate-800 disabled:opacity-50"
+            className="rounded-xl border border-line-strong bg-surface px-3.5 py-2 text-xs font-semibold text-ink-secondary transition hover:bg-muted disabled:opacity-50"
           >
-            Cancel
+            Trim Down
           </button>
         </div>
       )}
@@ -182,17 +187,19 @@ export function BudgetWarningCard({
   onReduce,
 }: BudgetWarningCardProps) {
   return (
-    <div className="mt-3 rounded-xl border border-amber-500/40 bg-amber-950/35 p-3.5 text-xs">
-      <div className="flex items-start gap-2">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+    <div className="animate-fade-up mt-3 rounded-2xl border border-turmeric/40 bg-turmeric-soft/55 p-4 text-xs shadow-warm">
+      <div className="flex items-start gap-2.5">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-turmeric/20 text-turmeric">
+          <AlertTriangle className="h-4 w-4" />
+        </span>
         <div>
-          <div className="font-bold text-amber-300">
+          <div className="font-display text-sm font-extrabold text-ink">
             Above Your Budget ({details?.total_amount ? `₹${details.total_amount}` : "Over limit"} vs ₹{details?.user_budget ?? "budget"})
           </div>
-          <p className="mt-0.5 text-[12px] text-amber-100/80">
+          <p className="mt-0.5 text-[12px] text-ink-secondary">
             {details?.over_by_inr
-              ? `This cart exceeds your saved budget by ₹${details.over_by_inr}.`
-              : "Would you like to approve this higher amount or adjust the cart?"}
+              ? `This feast crosses your saved cap by ₹${details.over_by_inr}.`
+              : "Want to treat yourself anyway, or should I swap something lighter?"}
           </p>
         </div>
       </div>
@@ -203,15 +210,15 @@ export function BudgetWarningCard({
             type="button"
             disabled={disabled}
             onClick={onApprove}
-            className="flex-1 rounded-lg bg-amber-400 px-3 py-1.5 text-xs font-bold text-slate-950 hover:bg-amber-300 disabled:opacity-50"
+            className="flex-1 rounded-xl bg-amber-500 px-3 py-2 text-xs font-bold text-slate-950 transition hover:bg-amber-400 disabled:opacity-50"
           >
-            Approve Over-Budget
+            Treat Myself · Approve
           </button>
           <button
             type="button"
             disabled={disabled}
             onClick={onReduce}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 disabled:opacity-50"
+            className="rounded-xl border border-line-strong bg-surface px-3 py-2 text-xs font-semibold text-ink-secondary transition hover:bg-muted disabled:opacity-50"
           >
             Keep Under Budget
           </button>
@@ -237,6 +244,7 @@ export function LiveOrderTrackingCard({
   const currentIdx = LIFECYCLE_STEPS.findIndex((s) => s.key === order.status);
   const isCancelled = order.status === "CANCELLED";
   const isDelivered = order.status === "DELIVERED";
+  const isCooking = order.status === "PREPARING";
   const canCancel = ["PLACED", "ACCEPTED", "PREPARING"].includes(order.status);
   const progressPct = isCancelled
     ? 0
@@ -246,54 +254,59 @@ export function LiveOrderTrackingCard({
 
   return (
     <div
-      className={`rounded-2xl border ${
+      className={`animate-fade-up rounded-2xl border shadow-warm transition-colors ${
         isCancelled
-          ? "border-red-500/30 bg-red-950/20"
+          ? "border-chili/35 bg-chili-soft/45"
           : isDelivered
-            ? "border-emerald-500/35 bg-emerald-950/20"
-            : "border-orange-500/40 bg-slate-900/95"
-      } ${compact ? "p-3.5" : "p-4"} text-xs shadow-sm`}
+            ? "border-cardamom/35 bg-cardamom-soft/45"
+            : "border-saffron/40 bg-surface"
+      } ${compact ? "p-3.5" : "p-4"} text-xs`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5">
           <span
-            className={`flex h-7 w-7 items-center justify-center rounded-lg ${
+            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
               isCancelled
-                ? "bg-red-500/20 text-red-400"
+                ? "bg-chili/15 text-chili"
                 : isDelivered
-                  ? "bg-emerald-500/20 text-emerald-400"
-                  : "bg-orange-500/20 text-orange-400"
+                  ? "bg-cardamom/15 text-cardamom"
+                  : "bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-sm"
             }`}
           >
+            {!isCancelled && !isDelivered && (
+              <span className="absolute inset-0 animate-ripple-out rounded-xl border border-saffron/60" />
+            )}
             {isCancelled ? (
               <XCircle className="h-4 w-4" />
             ) : isDelivered ? (
               <CheckCircle2 className="h-4 w-4" />
+            ) : isCooking ? (
+              <ChefHat className="h-4 w-4" />
             ) : (
               <Truck className="h-4 w-4" />
             )}
           </span>
           <div>
-            <div className="font-bold text-slate-100">
+            <div className="font-display text-sm font-bold text-ink">
               {order.restaurant_name}
             </div>
-            <div className="text-[11px] text-slate-400">
+            <div className="text-[11px] font-medium text-ink-muted">
               ₹{order.total_amount} ·{" "}
               {isDelivered
-                ? "Delivered"
+                ? "Arrived hot & safe — enjoy!"
                 : isCancelled
-                  ? "Order cancelled & refunded"
+                  ? "Cancelled & refund initiated"
                   : `Arriving in ~${order.eta_minutes_remaining ?? order.eta_minutes ?? 25} min`}
             </div>
           </div>
         </div>
         <span
-          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
+          className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
             isCancelled
-              ? "bg-red-500/20 text-red-300"
+              ? "bg-chili-soft text-chili"
               : isDelivered
-                ? "bg-emerald-500/20 text-emerald-300"
-                : "animate-pulse bg-orange-500/20 text-orange-300"
+                ? "bg-cardamom-soft text-cardamom"
+                : "animate-pulse bg-saffron-soft text-saffron"
           }`}
         >
           {String(order.status).replace(/_/g, " ")}
@@ -301,11 +314,13 @@ export function LiveOrderTrackingCard({
       </div>
 
       {!isCancelled && (
-        <div className="mt-3">
-          <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+        <div className="mt-3.5">
+          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
             <div
-              className={`h-full rounded-full transition-all duration-700 ${
-                isDelivered ? "bg-emerald-400" : "bg-gradient-to-r from-orange-500 to-amber-400"
+              className={`h-full rounded-full transition-all duration-700 ease-out ${
+                isDelivered
+                  ? "bg-gradient-to-r from-emerald-500 to-teal-400"
+                  : "bg-gradient-to-r from-orange-500 via-amber-400 to-rose-500"
               }`}
               style={{ width: `${progressPct}%` }}
             />
@@ -317,12 +332,12 @@ export function LiveOrderTrackingCard({
               return (
                 <div
                   key={step.key}
-                  className={`text-center text-[10px] leading-tight ${
+                  className={`text-center text-[10px] leading-tight transition-colors ${
                     current
-                      ? "font-bold text-orange-300"
+                      ? "font-bold text-saffron"
                       : done
-                        ? "font-medium text-emerald-400"
-                        : "text-slate-600"
+                        ? "font-semibold text-cardamom"
+                        : "text-ink-muted/65"
                   }`}
                 >
                   {step.label}
@@ -338,7 +353,7 @@ export function LiveOrderTrackingCard({
           type="button"
           disabled={cancelling}
           onClick={() => onCancel(order.order_id)}
-          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border border-red-500/40 bg-red-500/10 py-1.5 text-[11px] font-semibold text-red-300 transition hover:bg-red-500/20 disabled:opacity-50"
+          className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl border border-chili/35 bg-chili-soft/60 py-2 text-[11px] font-bold text-chili transition hover:bg-chili-soft disabled:opacity-50"
         >
           <XCircle className="h-3.5 w-3.5" />
           Cancel Order

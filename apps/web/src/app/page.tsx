@@ -3,13 +3,17 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
+  Check,
   CheckCircle2,
   ChevronDown,
   Clock,
+  CloudRain,
   CloudSun,
   Copy,
   ExternalLink,
+  Flame,
   History,
+  Leaf,
   Loader2,
   LogOut,
   Mic,
@@ -18,13 +22,14 @@ import {
   RotateCcw,
   Send,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Square,
   User,
   Users,
   Volume2,
-  VolumeX,
   WifiOff,
   X,
 } from "lucide-react";
@@ -37,6 +42,10 @@ import {
   LiveOrderTrackingCard,
   OrderPreviewCard,
 } from "@/components/OrderCards";
+import { EqualizerBars, TwiggyLogo } from "@/components/TwiggyLogo";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { AudioSettingsPopover, VoiceDock } from "@/components/VoiceDock";
+import { playSound, speakConcierge, stopSpeaking } from "@/lib/sound";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(
   /\/$/,
@@ -62,6 +71,7 @@ const DEMO_PERSONAS = [
     id: "blr-veg",
     title: "Bengaluru · Veg",
     subtitle: "No peanuts · Budget ₹500",
+    badge: "Veg",
     profile: { diet: "veg", allergens: ["peanut"], city: "Bengaluru", budget: 500 },
     samplePrompt:
       "Order something spicy under ₹300 that arrives in 30 minutes, no peanuts, I'm vegetarian",
@@ -70,6 +80,7 @@ const DEMO_PERSONAS = [
     id: "bom-jain",
     title: "Mumbai · Strict Jain",
     subtitle: "No allergens · Budget ₹600",
+    badge: "Jain",
     profile: { diet: "jain", allergens: [], city: "Mumbai", budget: 600 },
     samplePrompt: "Get me a light Jain lunch under ₹350",
   },
@@ -77,6 +88,7 @@ const DEMO_PERSONAS = [
     id: "maa-shellfish",
     title: "Chennai · Non-Veg",
     subtitle: "Shellfish allergy · Budget ₹800",
+    badge: "Allergy",
     profile: { diet: "nonveg", allergens: ["shellfish"], city: "Chennai", budget: 800 },
     samplePrompt: "I want prawn curry",
   },
@@ -84,8 +96,44 @@ const DEMO_PERSONAS = [
     id: "pnq-hinglish",
     title: "Pune · Hinglish",
     subtitle: "No tree nuts · Budget ₹2,500",
+    badge: "Hinglish",
     profile: { diet: "veg", allergens: ["tree_nut"], city: "Pune", budget: 2500 },
     samplePrompt: "350 ke andar kuch teekha South Indian mangwa do jaldi",
+  },
+];
+
+const CRAVING_CARDS = [
+  {
+    title: "Fiery & Fast",
+    prompt: "Order something spicy under ₹300 that arrives in 30 minutes",
+    tag: "30 min rush",
+    icon: Flame,
+    tone: "from-orange-500/15 to-rose-500/10 border-orange-500/25 hover:border-orange-500/55",
+    iconTone: "bg-orange-500/15 text-orange-600 dark:text-orange-400",
+  },
+  {
+    title: "Pure Comfort",
+    prompt: "Find me a comforting mild dinner under ₹350 with top rating",
+    tag: "Crowd favorite",
+    icon: Leaf,
+    tone: "from-emerald-500/15 to-teal-500/10 border-emerald-500/25 hover:border-emerald-500/55",
+    iconTone: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  },
+  {
+    title: "Hinglish Mood",
+    prompt: "350 ke andar kuch chatpata South Indian mangwa do jaldi",
+    tag: "Voice ready",
+    icon: Mic,
+    tone: "from-amber-500/15 to-orange-500/10 border-amber-500/25 hover:border-amber-500/55",
+    iconTone: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+  },
+  {
+    title: "Test Safety Shield",
+    prompt: "I want prawn curry with extra spice",
+    tag: "Guardrail check",
+    icon: ShieldAlert,
+    tone: "from-rose-500/12 to-amber-500/10 border-rose-500/25 hover:border-rose-500/55",
+    iconTone: "bg-rose-500/15 text-rose-600 dark:text-rose-400",
   },
 ];
 
@@ -117,6 +165,13 @@ const ALLERGEN_LABEL: Record<string, string> = {
   egg: "Egg",
 };
 
+const THINKING_PHRASES = [
+  "Sniffing out safe kitchens nearby…",
+  "Double-checking allergens & spice levels…",
+  "Matching your budget & fastest ETA…",
+  "Curating the tastiest picks for you…",
+];
+
 const EMPTY_AUTH_FORM = {
   name: "",
   email: "",
@@ -139,6 +194,7 @@ export default function GeniePage() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
+  const [thinkingIdx, setThinkingIdx] = useState(0);
 
   // Connection & UI state
   const [backendStatus, setBackendStatus] = useState<"checking" | "online" | "offline">(
@@ -150,6 +206,7 @@ export default function GeniePage() {
   const [showPersonaMenu, setShowPersonaMenu] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [mutatingDishId, setMutatingDishId] = useState<string | null>(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
 
   // Auth & Profile modals
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -160,16 +217,24 @@ export default function GeniePage() {
   const [showProfileDrawer, setShowProfileDrawer] = useState(false);
   const [profileSaving, setProfileSaving] = useState(false);
 
-  // Group order picker modal (when cart has no restaurant yet)
+  // Group order picker modal
   const [showGroupPicker, setShowGroupPicker] = useState(false);
   const [pickerRestaurants, setPickerRestaurants] = useState<any[]>([]);
   const [pickerLoading, setPickerLoading] = useState(false);
   const [groupShareUrl, setGroupShareUrl] = useState<string>("");
 
-  // Voice & weather chips
+  // Upgraded Voice & Audio Studio state
   const [voiceLang, setVoiceLang] = useState<"en-IN" | "hi-IN">("en-IN");
   const [isListening, setIsListening] = useState(false);
+  const [interimTranscript, setInterimTranscript] = useState("");
+  const [micStream, setMicStream] = useState<MediaStream | null>(null);
   const [ttsEnabled, setTtsEnabled] = useState(false);
+  const [soundFxEnabled, setSoundFxEnabled] = useState(true);
+  const [voiceURI, setVoiceURI] = useState("");
+  const [speechRate, setSpeechRate] = useState(1.03);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+
+  // Contextual weather chips
   const [weatherInfo, setWeatherInfo] = useState<{
     tempC: number;
     rainy: boolean;
@@ -178,8 +243,48 @@ export default function GeniePage() {
   } | null>(null);
 
   const chatEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
   const recognitionRef = useRef<any>(null);
   const personaMenuRef = useRef<HTMLDivElement>(null);
+  const voiceTranscriptRef = useRef<string>("");
+  const voiceCanceledRef = useRef<boolean>(false);
+  const prevOrderStatusRef = useRef<string | null>(null);
+
+  // Load persisted audio preferences
+  useEffect(() => {
+    try {
+      const s = localStorage.getItem("twiggy_audio_prefs");
+      if (s) {
+        const parsed = JSON.parse(s);
+        if (typeof parsed.ttsEnabled === "boolean") setTtsEnabled(parsed.ttsEnabled);
+        if (typeof parsed.soundFxEnabled === "boolean") setSoundFxEnabled(parsed.soundFxEnabled);
+        if (parsed.voiceLang === "en-IN" || parsed.voiceLang === "hi-IN") setVoiceLang(parsed.voiceLang);
+        if (typeof parsed.voiceURI === "string") setVoiceURI(parsed.voiceURI);
+        if (typeof parsed.speechRate === "number") setSpeechRate(parsed.speechRate);
+      }
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        "twiggy_audio_prefs",
+        JSON.stringify({ ttsEnabled, soundFxEnabled, voiceLang, voiceURI, speechRate })
+      );
+    } catch {}
+  }, [ttsEnabled, soundFxEnabled, voiceLang, voiceURI, speechRate]);
+
+  // Cycle culinary thinking status while streaming
+  useEffect(() => {
+    if (!isStreaming) {
+      setThinkingIdx(0);
+      return;
+    }
+    const t = setInterval(() => {
+      setThinkingIdx((i) => (i + 1) % THINKING_PHRASES.length);
+    }, 1800);
+    return () => clearInterval(t);
+  }, [isStreaming]);
 
   const pushToast = useCallback(
     (kind: ToastMessage["kind"], text: string) => {
@@ -192,18 +297,31 @@ export default function GeniePage() {
     []
   );
 
-  // Close persona dropdown on outside click
+  // Outside click for persona menu
   useEffect(() => {
     function onClick(e: MouseEvent) {
-      if (
-        personaMenuRef.current &&
-        !personaMenuRef.current.contains(e.target as Node)
-      ) {
+      if (personaMenuRef.current && !personaMenuRef.current.contains(e.target as Node)) {
         setShowPersonaMenu(false);
       }
     }
     document.addEventListener("mousedown", onClick);
     return () => document.removeEventListener("mousedown", onClick);
+  }, []);
+
+  // Keyboard shortcuts (Escape closes overlays & stops speech)
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setShowPersonaMenu(false);
+        setShowAuthModal(false);
+        setShowProfileDrawer(false);
+        setShowGroupPicker(false);
+        stopSpeaking();
+        setSpeakingMsgId(null);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
   const checkHealth = useCallback(async (): Promise<boolean> => {
@@ -255,8 +373,7 @@ export default function GeniePage() {
         const list = Array.isArray(o.orders) ? o.orders : [];
         setOrders(list);
         const live = list.find(
-          (ord: any) =>
-            ord.status !== "DELIVERED" && ord.status !== "CANCELLED"
+          (ord: any) => ord.status !== "DELIVERED" && ord.status !== "CANCELLED"
         );
         setActiveOrder(live ?? null);
       }
@@ -271,6 +388,8 @@ export default function GeniePage() {
     async (persona: (typeof DEMO_PERSONAS)[number]) => {
       setShowPersonaMenu(false);
       setIsBootstrapping(true);
+      stopSpeaking();
+      setSpeakingMsgId(null);
       try {
         const res = await fetch(`${API_URL}/api/eval/token`, {
           method: "POST",
@@ -278,37 +397,27 @@ export default function GeniePage() {
           body: JSON.stringify(persona.profile),
           signal: AbortSignal.timeout(8000),
         });
-        if (!res.ok) {
-          throw new Error("Could not initialize demo profile");
-        }
+        if (!res.ok) throw new Error("Could not initialize demo profile");
         const data = await res.json();
         localStorage.setItem("twiggy_token", data.token);
         setToken(data.token);
         setBackendStatus("online");
-        setMessages([
-          {
-            id: "welcome",
-            role: "assistant",
-            content: `Ready to order in **${persona.profile.city}** (${persona.profile.diet.toUpperCase()}${persona.profile.allergens.length ? ` · avoids ${persona.profile.allergens.join(", ")}` : ""}${persona.profile.budget ? ` · budget ₹${persona.profile.budget}` : ""}).\n\nTry asking: *“${persona.samplePrompt}”*`,
-          },
-        ]);
+        setMessages([]);
         setGroupShareUrl("");
         setOrders([]);
         setActiveOrder(null);
         setSidebarTab("cart");
         await fetchUserState(data.token);
-        pushToast("info", `Switched to ${persona.title} demo`);
+        playSound("verified", soundFxEnabled);
+        pushToast("info", `Switched to ${persona.title}`);
       } catch {
         setBackendStatus("offline");
-        pushToast(
-          "error",
-          "Could not reach the Twiggy Commerce Engine. Retrying..."
-        );
+        pushToast("error", "Could not reach the Twiggy Commerce Engine. Retrying...");
       } finally {
         setIsBootstrapping(false);
       }
     },
-    [fetchUserState, pushToast]
+    [fetchUserState, pushToast, soundFxEnabled]
   );
 
   const bootstrapSession = useCallback(async () => {
@@ -331,12 +440,10 @@ export default function GeniePage() {
     await activatePersona(DEMO_PERSONAS[0]);
   }, [activatePersona, checkHealth, fetchUserState]);
 
-  // Initial load
   useEffect(() => {
     void bootstrapSession();
   }, [bootstrapSession]);
 
-  // Automatic retry every 4s while backend is offline / cold-starting
   useEffect(() => {
     if (backendStatus !== "offline") return;
     const timer = setInterval(() => {
@@ -345,20 +452,20 @@ export default function GeniePage() {
     return () => clearInterval(timer);
   }, [backendStatus, bootstrapSession]);
 
-  // Time-of-day + Open-Meteo weather suggestions
+  // Time-of-day + Open-Meteo weather chips
   useEffect(() => {
     if (!user?.city) return;
     const cityKey = String(user.city).toLowerCase();
     const coords = CITY_DEFAULTS[cityKey] ?? CITY_DEFAULTS.bengaluru;
     const hour = new Date().getHours();
 
-    let slotLabel = "Dinner Picks";
+    let slotLabel = "Dinner Mood";
     let basePrompts = [
       "Order a comforting veg dinner under ₹350",
       "300 ke andar kuch spicy aur fast mangwa do",
     ];
     if (hour >= 6 && hour < 11) {
-      slotLabel = "Morning Breakfast";
+      slotLabel = "Morning Fuel";
       basePrompts = [
         "Order hot South Indian breakfast under ₹250 in 25 minutes",
         "Get me a quick light dosa or idli breakfast",
@@ -370,7 +477,7 @@ export default function GeniePage() {
         "Light lunch option with mild spice level",
       ];
     } else if (hour >= 16 && hour < 19) {
-      slotLabel = "Evening Snacks";
+      slotLabel = "Chai & Snacks";
       basePrompts = [
         "Crispy spicy evening snack under ₹250",
         "Shaam ke nashta ke liye kuch chatpata under ₹250",
@@ -406,7 +513,7 @@ export default function GeniePage() {
       });
   }, [user?.city]);
 
-  // G3: Live SSE Order Lifecycle stream
+  // G3: Live SSE Order Lifecycle stream + celebratory audio cue
   useEffect(() => {
     if (
       !token ||
@@ -416,12 +523,18 @@ export default function GeniePage() {
     ) {
       return;
     }
+    prevOrderStatusRef.current = activeOrder.status;
     const es = new EventSource(
       `${API_URL}/api/orders/${activeOrder.order_id}/events?token=${encodeURIComponent(token)}`
     );
     es.onmessage = (ev) => {
       try {
         const updated = JSON.parse(ev.data);
+        if (updated.status === "DELIVERED" && prevOrderStatusRef.current !== "DELIVERED") {
+          playSound("delivered", soundFxEnabled);
+          pushToast("success", `Order from ${updated.restaurant_name} has arrived!`);
+        }
+        prevOrderStatusRef.current = updated.status;
         setActiveOrder(updated);
         setOrders((prev) => {
           const exists = prev.some((o) => o.order_id === updated.order_id);
@@ -433,7 +546,7 @@ export default function GeniePage() {
     };
     es.onerror = () => es.close();
     return () => es.close();
-  }, [token, activeOrder?.order_id, activeOrder?.status]);
+  }, [token, activeOrder?.order_id, activeOrder?.status, pushToast, soundFxEnabled]);
 
   // Poll shared group cart while active
   useEffect(() => {
@@ -453,8 +566,20 @@ export default function GeniePage() {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, isStreaming, activeOrder?.status]);
 
+  // Clean up mic stream on unmount
+  useEffect(() => {
+    return () => {
+      stopSpeaking();
+      recognitionRef.current?.abort?.();
+      micStream?.getTracks().forEach((tr) => tr.stop());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   function handleLogout() {
     localStorage.removeItem("twiggy_token");
+    stopSpeaking();
+    setSpeakingMsgId(null);
     setToken("");
     setUser(null);
     setMemory(null);
@@ -477,8 +602,7 @@ export default function GeniePage() {
     setAuthError("");
     setAuthSubmitting(true);
     try {
-      const endpoint =
-        authMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
+      const endpoint = authMode === "signup" ? "/api/auth/signup" : "/api/auth/login";
       const payload =
         authMode === "signup"
           ? {
@@ -501,6 +625,7 @@ export default function GeniePage() {
       const data = await res.json();
       if (!res.ok) {
         setAuthError(data.error || "Authentication failed");
+        playSound("error", soundFxEnabled);
         return;
       }
       localStorage.setItem("twiggy_token", data.token);
@@ -512,11 +637,12 @@ export default function GeniePage() {
       setGroupShareUrl("");
       setActiveOrder(null);
       await fetchUserState(data.token);
+      playSound("verified", soundFxEnabled);
       pushToast(
         "success",
         authMode === "signup"
           ? `Welcome to Twiggy Genie, ${data.user.name}!`
-          : `Signed in as ${data.user.name}`
+          : `Welcome back, ${data.user.name}!`
       );
     } catch {
       setAuthError("Could not reach the server. Please check connection and retry.");
@@ -544,7 +670,8 @@ export default function GeniePage() {
       }
       await fetchUserState(token);
       setShowProfileDrawer(false);
-      pushToast("success", "Dietary preferences & address updated");
+      playSound("verified", soundFxEnabled);
+      pushToast("success", "Dietary shield & address updated");
     } catch {
       pushToast("error", "Network error while saving preferences");
     } finally {
@@ -552,51 +679,141 @@ export default function GeniePage() {
     }
   }
 
-  function speakText(text: string) {
-    if (
-      !ttsEnabled ||
-      typeof window === "undefined" ||
-      !("speechSynthesis" in window)
-    ) {
+  function speakMessage(msgId: string, text: string, force = false) {
+    if (!force && !ttsEnabled) return;
+    if (speakingMsgId === msgId) {
+      stopSpeaking();
+      setSpeakingMsgId(null);
       return;
     }
-    window.speechSynthesis.cancel();
-    const clean = scrubInternalReplyArtifacts(text).replace(/[*#_`|]/g, "");
-    const utter = new SpeechSynthesisUtterance(clean);
-    utter.lang = voiceLang;
-    utter.rate = 1.05;
-    window.speechSynthesis.speak(utter);
+    const ok = speakConcierge(text, {
+      lang: voiceLang,
+      voiceURI,
+      rate: speechRate,
+      onStart: () => setSpeakingMsgId(msgId),
+      onEnd: () => setSpeakingMsgId((cur) => (cur === msgId ? null : cur)),
+    });
+    if (!ok && force) {
+      pushToast("info", "Speech playback isn't available in this browser.");
+    }
+  }
+
+  function cleanupMicStream() {
+    setMicStream((cur) => {
+      cur?.getTracks().forEach((tr) => tr.stop());
+      return null;
+    });
+  }
+
+  async function startVoiceInput() {
+    if (typeof window === "undefined") return;
+    const SpeechRec =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRec) {
+      pushToast("info", "Use Chrome or Edge for live voice ordering.");
+      return;
+    }
+    stopSpeaking();
+    setSpeakingMsgId(null);
+    voiceCanceledRef.current = false;
+    voiceTranscriptRef.current = "";
+    setInterimTranscript("");
+
+    // Acquire live mic stream for real Web Audio frequency bars (optional enhancement)
+    if (navigator.mediaDevices?.getUserMedia) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        setMicStream(stream);
+      } catch {
+        // Proceed anyway with SpeechRecognition's ambient fallback waveform
+      }
+    }
+
+    const rec = new SpeechRec();
+    rec.lang = voiceLang;
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.maxAlternatives = 1;
+
+    rec.onstart = () => {
+      setIsListening(true);
+      playSound("mic-on", soundFxEnabled);
+    };
+    rec.onresult = (event: any) => {
+      let combined = "";
+      for (let i = 0; i < event.results.length; i++) {
+        combined += event.results[i][0].transcript;
+      }
+      const clean = combined.trim();
+      voiceTranscriptRef.current = clean;
+      setInterimTranscript(clean);
+      setInput(clean);
+    };
+    rec.onerror = (event: any) => {
+      if (event?.error && event.error !== "no-speech" && event.error !== "aborted") {
+        pushToast("error", `Mic issue: ${event.error}`);
+      }
+      setIsListening(false);
+      cleanupMicStream();
+    };
+    rec.onend = () => {
+      setIsListening(false);
+      cleanupMicStream();
+      const captured = voiceTranscriptRef.current.trim();
+      if (!voiceCanceledRef.current && captured) {
+        playSound("mic-off", soundFxEnabled);
+        setInterimTranscript("");
+        void sendMessage(captured);
+      } else {
+        setInterimTranscript("");
+      }
+    };
+
+    recognitionRef.current = rec;
+    try {
+      rec.start();
+    } catch {
+      cleanupMicStream();
+      setIsListening(false);
+    }
+  }
+
+  function cancelVoiceInput() {
+    voiceCanceledRef.current = true;
+    voiceTranscriptRef.current = "";
+    setInterimTranscript("");
+    try {
+      recognitionRef.current?.abort?.();
+    } catch {}
+    setIsListening(false);
+    cleanupMicStream();
+    playSound("mic-off", soundFxEnabled);
+  }
+
+  function finishVoiceAndSend() {
+    voiceCanceledRef.current = false;
+    try {
+      recognitionRef.current?.stop?.();
+    } catch {
+      const captured = voiceTranscriptRef.current.trim();
+      setIsListening(false);
+      cleanupMicStream();
+      if (captured) void sendMessage(captured);
+    }
   }
 
   function toggleVoiceInput() {
-    if (typeof window === "undefined") return;
-    const SpeechRec =
-      (window as any).SpeechRecognition ||
-      (window as any).webkitSpeechRecognition;
-    if (!SpeechRec) {
-      pushToast("info", "Use Chrome or Edge for browser voice ordering.");
-      return;
-    }
-    if (isListening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setIsListening(false);
-      return;
-    }
-    const rec = new SpeechRec();
-    rec.lang = voiceLang;
-    rec.interimResults = false;
-    rec.onstart = () => setIsListening(true);
-    rec.onend = () => setIsListening(false);
-    rec.onerror = () => setIsListening(false);
-    rec.onresult = (event: any) => {
-      const transcript = event.results?.[0]?.[0]?.transcript || "";
-      if (transcript) {
-        setInput(transcript);
-        void sendMessage(transcript);
-      }
-    };
-    recognitionRef.current = rec;
-    rec.start();
+    if (isListening) finishVoiceAndSend();
+    else void startVoiceInput();
+  }
+
+  function copyMessage(id: string, text: string) {
+    const clean = scrubInternalReplyArtifacts(text);
+    void navigator.clipboard?.writeText(clean).then(() => {
+      setCopiedMsgId(id);
+      playSound("click", soundFxEnabled);
+      setTimeout(() => setCopiedMsgId((cur) => (cur === id ? null : cur)), 1600);
+    });
   }
 
   async function sendMessage(overrideText?: string) {
@@ -608,11 +825,15 @@ export default function GeniePage() {
         "error",
         backendStatus === "offline"
           ? "Still connecting to Twiggy Commerce Engine. Please retry in a moment."
-          : "Please sign in or select a demo persona to start ordering."
+          : "Please sign in or pick a demo persona to start ordering."
       );
       if (backendStatus === "online") setShowAuthModal(true);
       return;
     }
+
+    stopSpeaking();
+    setSpeakingMsgId(null);
+    playSound("send", soundFxEnabled);
 
     const userMsg: ChatMessage = {
       id: `u_${Date.now()}`,
@@ -620,10 +841,7 @@ export default function GeniePage() {
       content: text,
     };
     const assistantId = `a_${Date.now() + 1}`;
-    const historyForApi = [
-      ...messages.filter((m) => m.id !== "welcome"),
-      userMsg,
-    ];
+    const historyForApi = [...messages.filter((m) => m.id !== "welcome"), userMsg];
 
     setInput("");
     setIsStreaming(true);
@@ -685,12 +903,7 @@ export default function GeniePage() {
                       ...m,
                       toolCalls: [
                         ...(m.toolCalls ?? []),
-                        {
-                          id: ev.id,
-                          name: ev.name,
-                          args: ev.args,
-                          pending: true,
-                        },
+                        { id: ev.id, name: ev.name, args: ev.args, pending: true },
                       ],
                     }
                   : m
@@ -703,19 +916,25 @@ export default function GeniePage() {
                   ? {
                       ...m,
                       toolCalls: (m.toolCalls ?? []).map((tc) =>
-                        tc.id === ev.trace.id
-                          ? { ...ev.trace, pending: false }
-                          : tc
+                        tc.id === ev.trace.id ? { ...ev.trace, pending: false } : tc
                       ),
                     }
                   : m
               )
             );
-            if (
-              ["add_to_cart", "place_order", "cancel_order"].includes(
-                ev.trace.name
-              )
-            ) {
+
+            // Tactile sound cues driven by live MCP tool results
+            if (ev.trace.isError || ev.trace.result?.blocked_query_notice) {
+              playSound("blocked", soundFxEnabled);
+            } else if (ev.trace.name === "add_to_cart") {
+              playSound("cart-add", soundFxEnabled);
+            } else if (ev.trace.name === "preview_order") {
+              playSound("verified", soundFxEnabled);
+            } else if (ev.trace.name === "place_order") {
+              playSound("order-placed", soundFxEnabled);
+            }
+
+            if (["add_to_cart", "place_order", "cancel_order"].includes(ev.trace.name)) {
               void fetchUserState(token);
             }
           } else if (ev.type === "text_delta") {
@@ -740,16 +959,14 @@ export default function GeniePage() {
                   : m
               )
             );
-            speakText(cleanReply);
+            speakMessage(assistantId, cleanReply, false);
             await fetchUserState(token);
           } else if (ev.type === "error") {
+            playSound("error", soundFxEnabled);
             setMessages((prev) =>
               prev.map((m) =>
                 m.id === assistantId
-                  ? {
-                      ...m,
-                      content: `Sorry, something went wrong: ${ev.message}`,
-                    }
+                  ? { ...m, content: `Sorry, something went wrong: ${ev.message}` }
                   : m
               )
             );
@@ -759,6 +976,7 @@ export default function GeniePage() {
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Request failed";
+      playSound("error", soundFxEnabled);
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId
@@ -782,23 +1000,19 @@ export default function GeniePage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({
-          dish_id: dishId,
-          quantity: newQty,
-          mode: "set",
-        }),
+        body: JSON.stringify({ dish_id: dishId, quantity: newQty, mode: "set" }),
       });
       const body = await res.json();
       if (!res.ok) {
-        pushToast("error", body.error || "Could not update cart item.");
+        playSound("blocked", soundFxEnabled);
+        pushToast("error", body.error || "Could not update basket item.");
         return;
       }
       setCart(body);
-      if (newQty <= 0) {
-        pushToast("info", "Item removed from cart");
-      }
+      playSound(newQty <= 0 ? "click" : "cart-add", soundFxEnabled);
+      if (newQty <= 0) pushToast("info", "Dish removed from basket");
     } catch {
-      pushToast("error", "Network error updating cart. Please retry.");
+      pushToast("error", "Network error updating basket. Please retry.");
     } finally {
       setMutatingDishId(null);
     }
@@ -813,7 +1027,6 @@ export default function GeniePage() {
       await createGroupLink(cart.restaurant.id);
       return;
     }
-    // No restaurant yet -> let user pick one from their city
     setShowGroupPicker(true);
     setPickerLoading(true);
     try {
@@ -825,7 +1038,7 @@ export default function GeniePage() {
         setPickerRestaurants(d.restaurants ?? []);
       }
     } catch {
-      pushToast("error", "Could not load restaurants for group order.");
+      pushToast("error", "Could not load kitchens for group order.");
     } finally {
       setPickerLoading(false);
     }
@@ -840,9 +1053,7 @@ export default function GeniePage() {
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(
-          restaurantId ? { restaurant_id: restaurantId } : {}
-        ),
+        body: JSON.stringify(restaurantId ? { restaurant_id: restaurantId } : {}),
       });
       const d = await res.json();
       if (!res.ok) {
@@ -853,7 +1064,8 @@ export default function GeniePage() {
       setGroupShareUrl(url);
       setShowGroupPicker(false);
       await navigator.clipboard?.writeText(url).catch(() => {});
-      pushToast("success", "Group order link created & copied!");
+      playSound("verified", soundFxEnabled);
+      pushToast("success", "Group link created & copied!");
       await fetchUserState(token);
     } catch {
       pushToast("error", "Network error creating group link.");
@@ -865,12 +1077,9 @@ export default function GeniePage() {
       .map((i: any) => `${i.quantity}x ${i.name}`)
       .join(", ");
     setMobileDrawerOpen(false);
-    void sendMessage(
-      `Reorder ${summary || "my previous order"} from ${order.restaurant_name}`
-    );
+    void sendMessage(`Reorder ${summary || "my previous order"} from ${order.restaurant_name}`);
   }
 
-  // Determine the index of the latest interactive preview/warning card so older cards become superseded
   const latestActionableMsgIndex = useMemo(() => {
     for (let i = messages.length - 1; i >= 0; i--) {
       const tcs = messages[i].toolCalls ?? [];
@@ -895,9 +1104,7 @@ export default function GeniePage() {
     0
   );
 
-  const isDemoUser = Boolean(
-    user?.email?.endsWith("@eval.twiggy.local")
-  );
+  const isDemoUser = Boolean(user?.email?.endsWith("@eval.twiggy.local"));
 
   const toggleSignupAllergen = (alg: string) => {
     setAuthForm((prev) => ({
@@ -908,44 +1115,50 @@ export default function GeniePage() {
     }));
   };
 
-  // Shared sidebar body for desktop and mobile slide-over
+  /* -------------------- Shared Sidebar (Basket & Orders) -------------------- */
   const sidebarContent = (
-    <div className="flex h-full flex-col">
-      {/* Sidebar Tabs */}
-      <div className="flex items-center justify-between border-b border-slate-800/80 px-4 pt-3">
-        <div className="flex gap-1">
+    <div className="flex h-full flex-col bg-surface/65 backdrop-blur-md">
+      <div className="flex items-center justify-between border-b border-line px-4 pt-3">
+        <div className="flex gap-1.5">
           <button
             type="button"
             onClick={() => setSidebarTab("cart")}
-            className={`flex items-center gap-1.5 border-b-2 px-3 pb-2.5 text-xs font-semibold transition ${
+            className={`relative flex items-center gap-1.5 pb-2.5 px-3 text-xs font-bold transition ${
               sidebarTab === "cart"
-                ? "border-orange-500 text-orange-300"
-                : "border-transparent text-slate-400 hover:text-slate-200"
+                ? "text-saffron"
+                : "text-ink-muted hover:text-ink"
             }`}
           >
             <ShoppingBag className="h-3.5 w-3.5" />
-            Your Cart
+            Basket
             {cartItemCount > 0 && (
-              <span className="rounded-full bg-orange-500/20 px-1.5 py-0.5 text-[10px] font-bold text-orange-300">
+              <span className="rounded-full bg-saffron-soft px-1.5 py-0.5 font-mono text-[10px] font-bold text-saffron">
                 {cartItemCount}
               </span>
             )}
+            {sidebarTab === "cart" && (
+              <span className="absolute bottom-0 left-2 right-2 h-[2.5px] rounded-full bg-gradient-to-r from-orange-500 to-rose-500" />
+            )}
           </button>
+
           <button
             type="button"
             onClick={() => setSidebarTab("orders")}
-            className={`flex items-center gap-1.5 border-b-2 px-3 pb-2.5 text-xs font-semibold transition ${
+            className={`relative flex items-center gap-1.5 pb-2.5 px-3 text-xs font-bold transition ${
               sidebarTab === "orders"
-                ? "border-orange-500 text-orange-300"
-                : "border-transparent text-slate-400 hover:text-slate-200"
+                ? "text-saffron"
+                : "text-ink-muted hover:text-ink"
             }`}
           >
             <History className="h-3.5 w-3.5" />
             Orders
             {orders.length > 0 && (
-              <span className="rounded-full bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold text-slate-300">
+              <span className="rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] font-bold text-ink-secondary">
                 {orders.length}
               </span>
+            )}
+            {sidebarTab === "orders" && (
+              <span className="absolute bottom-0 left-2 right-2 h-[2.5px] rounded-full bg-gradient-to-r from-orange-500 to-rose-500" />
             )}
           </button>
         </div>
@@ -953,7 +1166,7 @@ export default function GeniePage() {
         <button
           type="button"
           onClick={() => setMobileDrawerOpen(false)}
-          className="mb-2 rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100 lg:hidden"
+          className="mb-2 rounded-lg p-1 text-ink-muted hover:bg-muted hover:text-ink lg:hidden"
         >
           <X className="h-4 w-4" />
         </button>
@@ -961,49 +1174,44 @@ export default function GeniePage() {
 
       <div className="flex-1 overflow-y-auto p-4">
         {sidebarTab === "cart" ? (
-          <div className="space-y-3">
-            {/* Group Order CTA */}
+          <div className="space-y-3.5">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-                {cart?.restaurant ? cart.restaurant.name : "Active Order"}
+              <span className="truncate text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                {cart?.restaurant ? cart.restaurant.name : "Active Feast"}
               </span>
               <button
                 type="button"
                 disabled={!token}
                 onClick={openGroupOrderFlow}
-                className="inline-flex items-center gap-1 rounded-lg border border-orange-500/35 bg-orange-500/10 px-2.5 py-1 text-[11px] font-medium text-orange-300 transition hover:bg-orange-500/20 disabled:opacity-40"
-                title={
-                  cart?.restaurant
-                    ? "Share this cart link with friends"
-                    : "Pick a restaurant to start a shared group order"
-                }
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-saffron/35 bg-saffron-soft px-2.5 py-1 text-[11px] font-bold text-saffron transition hover:brightness-95 active:scale-95 disabled:opacity-40"
               >
                 <Users className="h-3 w-3" />
-                {groupShareUrl ? "Share Link" : "Group Order"}
+                {groupShareUrl ? "Share Link" : "Group Table"}
               </button>
             </div>
 
             {groupShareUrl && (
-              <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-2.5 text-xs">
-                <div className="mb-1 flex items-center justify-between font-semibold text-sky-300">
-                  <span>Group cart live</span>
-                  <span className="text-[10px] font-normal text-sky-200/70">
-                    Protected by your diet rules
+              <div className="animate-fade-up rounded-2xl border border-sky-500/30 bg-sky-500/10 p-3 text-xs">
+                <div className="mb-1.5 flex items-center justify-between font-bold text-sky-700 dark:text-sky-300">
+                  <span>Group table is live</span>
+                  <span className="text-[10px] font-medium opacity-80">
+                    Your diet shield stays on
                   </span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <input
                     readOnly
                     value={groupShareUrl}
-                    className="flex-1 truncate rounded-md bg-slate-950 px-2 py-1 text-[11px] text-slate-300"
+                    className="flex-1 truncate rounded-lg border border-sky-500/25 bg-surface px-2.5 py-1.5 font-mono text-[10px] text-ink"
                   />
                   <button
                     type="button"
                     onClick={() => {
                       void navigator.clipboard?.writeText(groupShareUrl);
+                      playSound("click", soundFxEnabled);
                       pushToast("success", "Group link copied");
                     }}
-                    className="rounded-md bg-slate-800 p-1.5 hover:bg-slate-700"
+                    className="rounded-lg border border-line bg-surface p-1.5 text-ink-secondary hover:text-ink"
                     title="Copy link"
                   >
                     <Copy className="h-3.5 w-3.5" />
@@ -1012,7 +1220,7 @@ export default function GeniePage() {
                     href={groupShareUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="rounded-md bg-sky-500 p-1.5 text-slate-950 hover:bg-sky-400"
+                    className="rounded-lg bg-sky-500 p-1.5 text-white hover:bg-sky-400"
                     title="Open friend view"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
@@ -1023,36 +1231,38 @@ export default function GeniePage() {
 
             {isBootstrapping && !cart ? (
               <div className="space-y-2">
-                <div className="h-20 animate-pulse rounded-xl bg-slate-900" />
-                <div className="h-12 animate-pulse rounded-xl bg-slate-900" />
+                <div className="h-24 animate-pulse rounded-2xl bg-muted" />
+                <div className="h-12 animate-pulse rounded-2xl bg-muted" />
               </div>
             ) : !cart || (cart.items?.length ?? 0) === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 p-6 text-center">
-                <ShoppingBag className="mx-auto mb-2 h-7 w-7 text-slate-700" />
-                <p className="text-xs font-medium text-slate-300">
+              <div className="rounded-2xl border border-dashed border-line-strong bg-elevated/60 p-6 text-center">
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-saffron-soft text-saffron">
+                  <ShoppingBag className="h-5 w-5" />
+                </div>
+                <p className="font-display text-sm font-bold text-ink">
                   {cart?.restaurant
                     ? `Ready at ${cart.restaurant.name}`
-                    : "Your cart is empty"}
+                    : "Your basket is waiting"}
                 </p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Ask Genie for a craving, budget, or delivery time — every dish
-                  is screened against your diet and allergies.
+                <p className="mt-1 text-[11px] leading-relaxed text-ink-muted">
+                  Tell or speak to Genie your craving, spice level, or budget —
+                  every dish gets checked against your dietary shield.
                 </p>
               </div>
             ) : (
               <div className="space-y-3">
-                <div className="rounded-2xl border border-slate-800 bg-slate-950/90 p-3.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-slate-100">
+                <div className="rounded-2xl border border-line bg-surface p-3.5 shadow-warm">
+                  <div className="flex items-center justify-between pb-2.5 receipt-divider">
+                    <span className="font-display text-sm font-extrabold text-ink">
                       {cart.restaurant?.name}
                     </span>
-                    <span className="flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
+                    <span className="flex items-center gap-1 rounded-full bg-cardamom-soft px-2 py-0.5 text-[10px] font-bold text-cardamom">
                       <Clock className="h-3 w-3" />
-                      {cart.eta_minutes} min
+                      {cart.eta_minutes}m
                     </span>
                   </div>
 
-                  <div className="mt-2.5 divide-y divide-slate-800/70">
+                  <div className="mt-1.5 divide-y divide-line">
                     {cart.items.map((item: any) => {
                       const busy = mutatingDishId === item.dish_id;
                       return (
@@ -1061,15 +1271,15 @@ export default function GeniePage() {
                           className="flex items-center justify-between gap-2 py-2.5 text-xs"
                         >
                           <div className="min-w-0">
-                            <div className="truncate font-medium text-slate-200">
+                            <div className="truncate font-semibold text-ink">
                               {item.name}
                             </div>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-                              <span>₹{item.unit_price}</span>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted">
+                              <span className="font-mono font-medium">₹{item.unit_price}</span>
                               <span>·</span>
                               <span>
                                 {item.spice_level >= 4
-                                  ? "Extra Spicy"
+                                  ? "Fiery"
                                   : item.spice_level >= 3
                                     ? "Spicy"
                                     : item.spice_level >= 2
@@ -1077,40 +1287,30 @@ export default function GeniePage() {
                                       : "Mild"}
                               </span>
                               {item.added_by && item.added_by !== "Host" && (
-                                <span className="rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] text-sky-300">
+                                <span className="rounded-full bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-sky-600 dark:text-sky-300">
                                   {item.added_by}
                                 </span>
                               )}
                             </div>
                           </div>
 
-                          <div className="flex shrink-0 items-center gap-1">
+                          <div className="flex shrink-0 items-center gap-1 rounded-xl border border-line bg-elevated p-0.5">
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() =>
-                                updateCartItemQty(
-                                  item.dish_id,
-                                  item.quantity - 1
-                                )
-                              }
-                              className="h-6 w-6 rounded-md bg-slate-800 font-bold text-slate-200 transition hover:bg-slate-700 disabled:opacity-40"
+                              onClick={() => updateCartItemQty(item.dish_id, item.quantity - 1)}
+                              className="h-6 w-6 rounded-lg font-bold text-ink transition hover:bg-muted disabled:opacity-40"
                             >
                               −
                             </button>
-                            <span className="w-5 text-center font-mono text-xs">
+                            <span className="w-5 text-center font-mono text-xs font-bold text-ink">
                               {busy ? "…" : item.quantity}
                             </span>
                             <button
                               type="button"
                               disabled={busy}
-                              onClick={() =>
-                                updateCartItemQty(
-                                  item.dish_id,
-                                  item.quantity + 1
-                                )
-                              }
-                              className="h-6 w-6 rounded-md bg-slate-800 font-bold text-slate-200 transition hover:bg-slate-700 disabled:opacity-40"
+                              onClick={() => updateCartItemQty(item.dish_id, item.quantity + 1)}
+                              className="h-6 w-6 rounded-lg font-bold text-saffron transition hover:bg-saffron-soft disabled:opacity-40"
                             >
                               +
                             </button>
@@ -1120,31 +1320,31 @@ export default function GeniePage() {
                     })}
                   </div>
 
-                  <div className="mt-3 flex items-center justify-between border-t border-slate-800 pt-2.5 text-sm font-bold">
-                    <span>Total</span>
+                  <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2.5">
+                    <span className="text-xs font-semibold text-ink-secondary">Total</span>
                     <span
-                      className={
+                      className={`font-display text-lg font-extrabold ${
                         cart.exceeds_high_value_threshold || cart.exceeds_budget
-                          ? "text-amber-400"
-                          : "text-emerald-400"
-                      }
+                          ? "text-turmeric"
+                          : "text-cardamom"
+                      }`}
                     >
                       ₹{cart.total_amount}
                     </span>
                   </div>
                   {cart.budget_limit && (
                     <div
-                      className={`mt-1 text-[11px] ${
-                        cart.exceeds_budget ? "text-amber-300" : "text-slate-400"
+                      className={`mt-0.5 text-[11px] font-medium ${
+                        cart.exceeds_budget ? "text-turmeric" : "text-ink-muted"
                       }`}
                     >
-                      Saved budget: ₹{cart.budget_limit}
-                      {cart.exceeds_budget ? " · exceeds budget" : ""}
+                      Budget cap: ₹{cart.budget_limit}
+                      {cart.exceeds_budget ? " · over budget" : ""}
                     </div>
                   )}
                   {cart.exceeds_high_value_threshold && (
-                    <div className="mt-1 text-[11px] text-amber-300">
-                      Above ₹2,000 · extra verification required
+                    <div className="mt-1 text-[11px] font-semibold text-turmeric">
+                      Above ₹2,000 · extra approval needed
                     </div>
                   )}
                 </div>
@@ -1154,29 +1354,25 @@ export default function GeniePage() {
                   disabled={isStreaming}
                   onClick={() => {
                     setMobileDrawerOpen(false);
-                    void sendMessage(
-                      "Preview my cart and check if it's ready to order."
-                    );
+                    void sendMessage("Preview my cart and check if it's ready to order.");
                   }}
-                  className="w-full rounded-xl bg-orange-500 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-orange-400 disabled:opacity-50"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-orange-500 via-orange-600 to-rose-500 py-3 text-xs font-bold text-white shadow-glow transition hover:brightness-105 active:scale-[0.98] disabled:opacity-50"
                 >
+                  <Sparkles className="h-3.5 w-3.5" />
                   Review &amp; Place Order
                 </button>
               </div>
             )}
 
-            {/* Quick live order card preview on Cart tab when order is active */}
             {activeOrder && (
               <div className="pt-2">
-                <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
                   Live Delivery
                 </div>
                 <LiveOrderTrackingCard
                   order={activeOrder}
                   compact
-                  onCancel={(id) =>
-                    void sendMessage(`Cancel my order ${id}`)
-                  }
+                  onCancel={(id) => void sendMessage(`Cancel my order ${id}`)}
                 />
               </div>
             )}
@@ -1184,43 +1380,40 @@ export default function GeniePage() {
         ) : (
           <div className="space-y-3">
             {orders.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-950/40 p-6 text-center">
-                <History className="mx-auto mb-2 h-7 w-7 text-slate-700" />
-                <p className="text-xs font-medium text-slate-300">
-                  No orders yet
-                </p>
-                <p className="mt-1 text-[11px] text-slate-500">
-                  Completed and active orders will appear here with live status
-                  and one-tap reorder.
+              <div className="rounded-2xl border border-dashed border-line-strong bg-elevated/60 p-6 text-center">
+                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-ink-muted">
+                  <History className="h-5 w-5" />
+                </div>
+                <p className="font-display text-sm font-bold text-ink">No orders yet</p>
+                <p className="mt-1 text-[11px] text-ink-muted">
+                  Past and live feasts show up here with real-time tracking and
+                  one-tap reorder.
                 </p>
               </div>
             ) : (
               orders.map((ord) => {
-                const isLive =
-                  ord.status !== "DELIVERED" && ord.status !== "CANCELLED";
+                const isLive = ord.status !== "DELIVERED" && ord.status !== "CANCELLED";
                 if (isLive) {
                   return (
                     <LiveOrderTrackingCard
                       key={ord.order_id}
                       order={ord}
                       compact
-                      onCancel={(id) =>
-                        void sendMessage(`Cancel my order ${id}`)
-                      }
+                      onCancel={(id) => void sendMessage(`Cancel my order ${id}`)}
                     />
                   );
                 }
                 return (
                   <div
                     key={ord.order_id}
-                    className="rounded-2xl border border-slate-800 bg-slate-950/85 p-3.5 text-xs"
+                    className="rounded-2xl border border-line bg-surface p-3.5 text-xs shadow-warm transition hover:border-line-strong"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-bold text-slate-100">
+                        <div className="font-display text-sm font-bold text-ink">
                           {ord.restaurant_name}
                         </div>
-                        <div className="mt-0.5 text-[11px] text-slate-400">
+                        <div className="mt-0.5 text-[11px] text-ink-muted">
                           {new Date(ord.placed_at).toLocaleDateString("en-IN", {
                             day: "numeric",
                             month: "short",
@@ -1230,17 +1423,17 @@ export default function GeniePage() {
                         </div>
                       </div>
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide ${
                           ord.status === "DELIVERED"
-                            ? "bg-emerald-500/15 text-emerald-300"
-                            : "bg-red-500/15 text-red-300"
+                            ? "bg-cardamom-soft text-cardamom"
+                            : "bg-chili-soft text-chili"
                         }`}
                       >
                         {ord.status}
                       </span>
                     </div>
 
-                    <div className="mt-2 space-y-0.5 text-[11px] text-slate-300">
+                    <div className="mt-2 space-y-0.5 text-[11px] text-ink-secondary">
                       {(ord.items ?? []).slice(0, 3).map((item: any, idx: number) => (
                         <div key={`${item.dishId}_${idx}`} className="truncate">
                           {item.quantity}× {item.name}
@@ -1248,15 +1441,15 @@ export default function GeniePage() {
                       ))}
                     </div>
 
-                    <div className="mt-2.5 flex items-center justify-between border-t border-slate-800/80 pt-2">
-                      <span className="font-bold text-slate-100">
+                    <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2">
+                      <span className="font-mono text-xs font-bold text-ink">
                         ₹{ord.total_amount}
                       </span>
                       <button
                         type="button"
                         disabled={isStreaming}
                         onClick={() => handleReorder(ord)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-orange-500/40 bg-orange-500/10 px-2.5 py-1 text-[11px] font-semibold text-orange-300 transition hover:bg-orange-500/20 disabled:opacity-50"
+                        className="inline-flex items-center gap-1 rounded-full border border-saffron/35 bg-saffron-soft px-2.5 py-1 text-[11px] font-bold text-saffron transition hover:brightness-95 disabled:opacity-50"
                       >
                         <RotateCcw className="h-3 w-3" />
                         Reorder
@@ -1273,24 +1466,24 @@ export default function GeniePage() {
   );
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#080c14] text-slate-100">
+    <div className="genie-canvas-bg flex h-screen flex-col overflow-hidden text-ink">
       {/* Toast Notifications */}
       <div className="pointer-events-none fixed right-4 top-16 z-50 flex flex-col gap-2">
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-medium shadow-xl backdrop-blur ${
+            className={`animate-fade-up pointer-events-auto flex items-center gap-2 rounded-2xl border px-3.5 py-2.5 text-xs font-semibold shadow-warm-lg backdrop-blur-md ${
               t.kind === "error"
-                ? "border-red-500/40 bg-red-950/90 text-red-200"
+                ? "border-chili/40 bg-surface/95 text-chili"
                 : t.kind === "success"
-                  ? "border-emerald-500/40 bg-emerald-950/90 text-emerald-200"
-                  : "border-slate-700 bg-slate-900/95 text-slate-200"
+                  ? "border-cardamom/40 bg-surface/95 text-cardamom"
+                  : "border-line-strong bg-surface/95 text-ink"
             }`}
           >
             {t.kind === "error" ? (
-              <AlertCircle className="h-4 w-4 shrink-0 text-red-400" />
+              <AlertCircle className="h-4 w-4 shrink-0" />
             ) : (
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-cardamom" />
             )}
             <span>{t.text}</span>
           </div>
@@ -1298,79 +1491,58 @@ export default function GeniePage() {
       </div>
 
       {/* Top Navigation */}
-      <header className="flex items-center justify-between gap-2 border-b border-slate-800/90 bg-slate-900/75 px-4 py-2.5 backdrop-blur md:px-5">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-orange-400 to-orange-600 text-sm font-black text-slate-950 shadow-lg shadow-orange-500/20">
-            TG
-          </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="truncate text-sm font-bold tracking-tight md:text-base">
-                Twiggy Genie
-              </h1>
-              <span
-                className="hidden items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-300 sm:inline-flex"
-                title="Powered by Twiggy's live remote Streamable HTTP MCP server"
-              >
-                <ShieldCheck className="h-3 w-3" />
-                Safety Shield On
-              </span>
-            </div>
-            {user ? (
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
-                <span className="font-medium text-slate-200">{user.city}</span>
-                <span>·</span>
-                <span className="rounded bg-orange-500/15 px-1.5 py-0.2 text-[10px] font-semibold uppercase text-orange-300">
-                  {user.diet}
-                </span>
-                {user.allergens?.length > 0 && (
-                  <span className="hidden text-amber-300/90 sm:inline">
-                    · No {user.allergens.map((a: string) => ALLERGEN_LABEL[a] || a).join(", ")}
-                  </span>
-                )}
-                {user.budget && (
-                  <span className="hidden md:inline">· ₹{user.budget} budget</span>
-                )}
-              </div>
-            ) : (
-              <p className="text-[11px] text-slate-500">
-                {backendStatus === "offline"
-                  ? "Waking up commerce engine..."
-                  : "Sign in or pick a demo persona"}
-              </p>
-            )}
-          </div>
+      <header className="flex items-center justify-between gap-2 border-b border-line bg-surface/80 px-3.5 py-2.5 backdrop-blur-xl md:px-5">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <TwiggyLogo
+            size={38}
+            withWordmark
+            subtitle={
+              user
+                ? `${user.city} · ${user.diet.toUpperCase()}${user.allergens?.length ? ` · No ${user.allergens.map((a: string) => ALLERGEN_LABEL[a] || a).join(", ")}` : ""}${user.budget ? ` · ₹${user.budget}` : ""}`
+                : backendStatus === "offline"
+                  ? "Waking up kitchens…"
+                  : "AI Culinary Concierge"
+            }
+          />
+          <span
+            className="hidden items-center gap-1 rounded-full border border-cardamom/25 bg-cardamom-soft px-2 py-0.5 text-[10px] font-bold text-cardamom md:inline-flex"
+            title="Live remote Streamable HTTP MCP safety shield active"
+          >
+            <ShieldCheck className="h-3 w-3" />
+            Shield On
+          </span>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
-          {/* Sleek Judge / Demo Persona Switcher Dropdown */}
+          {/* Demo Persona Switcher */}
           <div ref={personaMenuRef} className="relative">
             <button
               type="button"
               onClick={() => setShowPersonaMenu((v) => !v)}
-              className="flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-800/80 px-2.5 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-line bg-surface/90 px-2.5 text-xs font-semibold text-ink-secondary shadow-sm transition hover:border-saffron/45 hover:text-saffron active:scale-95"
             >
-              <Sparkles className="h-3.5 w-3.5 text-orange-400" />
-              <span className="hidden sm:inline">Demo Personas</span>
-              <ChevronDown className="h-3 w-3 text-slate-400" />
+              <Sparkles className="h-3.5 w-3.5 text-saffron" />
+              <span className="hidden sm:inline">Personas</span>
+              <ChevronDown className="h-3 w-3 opacity-60" />
             </button>
             {showPersonaMenu && (
-              <div className="absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-slate-700/80 bg-slate-900 p-2 shadow-2xl">
-                <div className="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  Instant Judge / Demo Profiles
+              <div className="animate-fade-up absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-line bg-surface p-2 shadow-warm-lg">
+                <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                  Instant Demo Palates
                 </div>
                 {DEMO_PERSONAS.map((p) => (
                   <button
                     key={p.id}
                     type="button"
                     onClick={() => void activatePersona(p)}
-                    className="flex w-full flex-col rounded-xl px-2.5 py-2 text-left transition hover:bg-slate-800"
+                    className="flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left transition hover:bg-muted"
                   >
-                    <span className="text-xs font-semibold text-slate-100">
-                      {p.title}
-                    </span>
-                    <span className="text-[11px] text-slate-400">
-                      {p.subtitle}
+                    <div>
+                      <div className="text-xs font-bold text-ink">{p.title}</div>
+                      <div className="text-[11px] text-ink-muted">{p.subtitle}</div>
+                    </div>
+                    <span className="rounded-full bg-saffron-soft px-2 py-0.5 text-[10px] font-bold text-saffron">
+                      {p.badge}
                     </span>
                   </button>
                 ))}
@@ -1378,62 +1550,60 @@ export default function GeniePage() {
             )}
           </div>
 
-          {/* Voice Language & TTS */}
-          <select
-            value={voiceLang}
-            onChange={(e) => setVoiceLang(e.target.value as "en-IN" | "hi-IN")}
-            className="hidden rounded-lg border border-slate-700/80 bg-slate-800/80 px-2 py-1.5 text-xs text-slate-200 md:block"
-            title="Voice language"
-          >
-            <option value="en-IN">EN (IN)</option>
-            <option value="hi-IN">Hinglish</option>
-          </select>
+          {/* Voice & Audio Studio Popover */}
+          <AudioSettingsPopover
+            ttsEnabled={ttsEnabled}
+            onToggleTts={() => {
+              const next = !ttsEnabled;
+              setTtsEnabled(next);
+              if (!next) {
+                stopSpeaking();
+                setSpeakingMsgId(null);
+              }
+              playSound("click", soundFxEnabled);
+            }}
+            soundFxEnabled={soundFxEnabled}
+            onToggleSoundFx={() => {
+              const next = !soundFxEnabled;
+              setSoundFxEnabled(next);
+              if (next) playSound("verified", true);
+            }}
+            voiceLang={voiceLang}
+            onLangChange={setVoiceLang}
+            voiceURI={voiceURI}
+            onVoiceURIChange={setVoiceURI}
+            speechRate={speechRate}
+            onRateChange={setSpeechRate}
+          />
 
-          <button
-            type="button"
-            onClick={() => setTtsEnabled((v) => !v)}
-            className={`hidden items-center gap-1 rounded-lg border px-2 py-1.5 text-xs sm:flex ${
-              ttsEnabled
-                ? "border-orange-500/50 bg-orange-500/15 text-orange-300"
-                : "border-slate-700/80 bg-slate-800/80 text-slate-300 hover:bg-slate-700"
-            }`}
-            title="Read replies aloud"
-          >
-            {ttsEnabled ? (
-              <Volume2 className="h-3.5 w-3.5" />
-            ) : (
-              <VolumeX className="h-3.5 w-3.5" />
-            )}
-          </button>
+          {/* Theme Toggle (Warm Light / Midnight Tandoor Dark) */}
+          <ThemeToggle soundEnabled={soundFxEnabled} />
 
           {user && (
             <button
               type="button"
               onClick={() => setShowProfileDrawer(true)}
-              className="flex items-center gap-1.5 rounded-lg border border-slate-700/80 bg-slate-800/80 px-2.5 py-1.5 text-xs text-slate-200 hover:bg-slate-700"
-              title="Edit preferences & delivery address"
+              className="flex h-9 items-center gap-1.5 rounded-xl border border-line bg-surface/90 px-2.5 text-xs font-semibold text-ink-secondary shadow-sm transition hover:border-saffron/45 hover:text-saffron active:scale-95"
+              title="Edit dietary shield & delivery address"
             >
               <Settings className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">Preferences</span>
+              <span className="hidden lg:inline">Palate</span>
             </button>
           )}
 
-          {/* User badge / Auth button */}
           {user && !isDemoUser ? (
             <div className="flex items-center gap-1.5">
               <div
-                className="hidden items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 text-xs text-emerald-200 xl:flex"
+                className="hidden h-9 items-center gap-1.5 rounded-xl border border-cardamom/30 bg-cardamom-soft px-2.5 text-xs font-bold text-cardamom xl:flex"
                 title={user.email}
               >
                 <User className="h-3.5 w-3.5" />
-                <span className="max-w-[110px] truncate font-medium">
-                  {user.name}
-                </span>
+                <span className="max-w-[100px] truncate">{user.name}</span>
               </div>
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-800/80 px-2.5 py-1.5 text-xs text-slate-300 hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
+                className="flex h-9 items-center gap-1 rounded-xl border border-line bg-surface/90 px-2.5 text-xs font-semibold text-ink-secondary transition hover:border-chili/45 hover:bg-chili-soft hover:text-chili"
                 title="Sign out"
               >
                 <LogOut className="h-3.5 w-3.5" />
@@ -1448,22 +1618,22 @@ export default function GeniePage() {
                 setAuthMode("login");
                 setShowAuthModal(true);
               }}
-              className="rounded-lg bg-orange-500 px-3 py-1.5 text-xs font-bold text-slate-950 transition hover:bg-orange-400"
+              className="h-9 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-3.5 text-xs font-bold text-white shadow-sm transition hover:brightness-105 active:scale-95"
             >
               Sign In
             </button>
           )}
 
-          {/* Mobile Cart Drawer Trigger */}
+          {/* Mobile Basket Trigger */}
           <button
             type="button"
             onClick={() => setMobileDrawerOpen(true)}
-            className="relative flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 lg:hidden"
-            title="Open cart & orders"
+            className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-line bg-surface text-ink-secondary shadow-sm lg:hidden"
+            title="Open basket & orders"
           >
             <ShoppingBag className="h-4 w-4" />
             {cartItemCount > 0 && (
-              <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-orange-500 px-1 text-[10px] font-bold text-slate-950">
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-saffron px-1 font-mono text-[10px] font-bold text-white">
                 {cartItemCount}
               </span>
             )}
@@ -1473,19 +1643,18 @@ export default function GeniePage() {
 
       {/* Non-blocking Cold-Start / Offline Banner */}
       {backendStatus === "offline" && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-500/30 bg-amber-950/60 px-5 py-2 text-xs text-amber-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-turmeric/30 bg-turmeric-soft/75 px-5 py-2 text-xs font-medium text-ink">
           <span className="flex items-center gap-2">
-            <WifiOff className="h-4 w-4 shrink-0 text-amber-400" />
-            Connecting to Twiggy Commerce Engine… this can take a few seconds on
-            cold start.
+            <WifiOff className="h-4 w-4 shrink-0 text-turmeric" />
+            Waking up Twiggy’s kitchens… this can take a few seconds on cold start.
           </span>
           <button
             type="button"
             onClick={() => void bootstrapSession()}
-            className="inline-flex items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/20 px-2.5 py-1 text-[11px] font-semibold text-amber-200 hover:bg-amber-500/30"
+            className="inline-flex items-center gap-1 rounded-lg border border-turmeric/40 bg-surface px-2.5 py-1 text-[11px] font-bold text-turmeric hover:bg-muted"
           >
             <RefreshCw className="h-3 w-3" />
-            Retry now
+            Retry
           </button>
         </div>
       )}
@@ -1494,11 +1663,15 @@ export default function GeniePage() {
       <div className="flex flex-1 overflow-hidden">
         {/* Left: Chat Canvas */}
         <main className="flex flex-1 flex-col overflow-hidden">
-          {/* Compact Contextual Chips (Weather + G2 Preference Memory + Time Slot) */}
-          <div className="flex items-center gap-2 overflow-x-auto border-b border-slate-800/60 bg-[#0a0f1a] px-4 py-2 md:px-5">
+          {/* Compact Contextual Mood Strip */}
+          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto border-b border-line bg-surface/45 px-4 py-2 backdrop-blur-sm md:px-5">
             {weatherInfo && (
-              <span className="flex shrink-0 items-center gap-1 rounded-full bg-sky-500/10 px-2.5 py-1 text-[11px] font-medium text-sky-300">
-                <CloudSun className="h-3.5 w-3.5" />
+              <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                {weatherInfo.rainy ? (
+                  <CloudRain className="h-3.5 w-3.5" />
+                ) : (
+                  <CloudSun className="h-3.5 w-3.5" />
+                )}
                 {user?.city} · {weatherInfo.tempC}°C · {weatherInfo.slotLabel}
               </span>
             )}
@@ -1511,7 +1684,7 @@ export default function GeniePage() {
                     `Reorder my usual ${memory.usual_dish} from ${memory.favorite_restaurant_name}`
                   )
                 }
-                className="flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-[11px] font-medium text-emerald-300 transition hover:bg-emerald-500/20"
+                className="flex shrink-0 items-center gap-1.5 rounded-full border border-cardamom/35 bg-cardamom-soft px-3 py-1 text-[11px] font-bold text-cardamom transition hover:brightness-95 active:scale-95"
               >
                 <Sparkles className="h-3 w-3" />
                 Usual: {memory.usual_dish} ({memory.favorite_restaurant_name})
@@ -1523,7 +1696,7 @@ export default function GeniePage() {
                 key={s}
                 type="button"
                 onClick={() => void sendMessage(s)}
-                className="shrink-0 rounded-full border border-slate-800 bg-slate-900/90 px-3 py-1 text-[11px] text-slate-300 transition hover:border-orange-500/40 hover:text-orange-200"
+                className="shrink-0 rounded-full border border-line bg-surface/90 px-3 py-1 text-[11px] font-medium text-ink-secondary shadow-sm transition hover:border-saffron/45 hover:text-saffron active:scale-95"
               >
                 {s}
               </button>
@@ -1533,33 +1706,82 @@ export default function GeniePage() {
           {/* Messages Stream */}
           <div className="flex-1 space-y-4 overflow-y-auto px-4 py-5 md:px-6">
             {messages.length === 0 && !isBootstrapping && (
-              <div className="mx-auto mt-10 max-w-lg rounded-3xl border border-slate-800/80 bg-slate-900/50 p-6 text-center">
-                <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/15 text-orange-400">
-                  <Sparkles className="h-6 w-6" />
-                </div>
-                <h2 className="text-lg font-bold text-slate-100">
-                  What are you craving today?
-                </h2>
-                <p className="mt-1 text-xs leading-relaxed text-slate-400">
-                  Tell Genie in English or Hinglish. Every search and cart check
-                  is enforced against your dietary rules, allergens, budget, and
-                  kitchen hours.
-                </p>
-                <div className="mt-4 flex flex-wrap justify-center gap-2">
-                  {(weatherInfo?.suggestions ?? [
-                    "Spicy veg lunch under ₹300 in 30 min",
-                    "Light comforting dinner",
-                    "300 ke andar kuch chatpata mangwa do",
-                  ]).map((s) => (
+              <div className="animate-fade-up mx-auto mt-3 max-w-2xl sm:mt-8">
+                <div className="relative overflow-hidden rounded-3xl border border-line bg-surface/85 p-6 shadow-warm-lg backdrop-blur-md sm:p-8">
+                  {/* Soft decorative glow */}
+                  <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-gradient-to-br from-orange-400/20 to-rose-400/15 blur-3xl" />
+                  <div className="pointer-events-none absolute -bottom-16 -left-16 h-44 w-44 rounded-full bg-gradient-to-tr from-emerald-400/15 to-amber-300/15 blur-3xl" />
+
+                  <div className="relative flex flex-col items-center text-center">
+                    <div className="animate-float-soft mb-4 rounded-[22px] p-1 shadow-glow">
+                      <TwiggyLogo size={64} animated />
+                    </div>
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-saffron/25 bg-saffron-soft px-3 py-1 text-[11px] font-bold text-saffron">
+                      <Sparkles className="h-3 w-3" />
+                      {user
+                        ? `Ordered safely in ${user.city} · ${user.diet.toUpperCase()}`
+                        : "120 Kitchens · 3,000 Dishes · MCP Guarded"}
+                    </div>
+                    <h2 className="mt-3 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+                      Speak your craving.{" "}
+                      <span className="bg-gradient-to-r from-orange-500 via-rose-500 to-amber-500 bg-clip-text text-transparent">
+                        We handle the magic.
+                      </span>
+                    </h2>
+                    <p className="mt-2 max-w-md text-xs leading-relaxed text-ink-secondary sm:text-[13px]">
+                      Chat or tap the mic in English or Hinglish. Genie filters out
+                      allergens, enforces your diet and budget in code, and tracks
+                      every order live.
+                    </p>
+                  </div>
+
+                  {/* Creative Craving Bento Grid */}
+                  <div className="relative mt-6 grid gap-2.5 sm:grid-cols-2">
+                    {CRAVING_CARDS.map((card) => {
+                      const Icon = card.icon;
+                      return (
+                        <button
+                          key={card.title}
+                          type="button"
+                          onClick={() => void sendMessage(card.prompt)}
+                          className={`group flex items-start gap-3 rounded-2xl border bg-gradient-to-br p-3.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-warm active:translate-y-0 ${card.tone}`}
+                        >
+                          <span
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-110 ${card.iconTone}`}
+                          >
+                            <Icon className="h-4 w-4" />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-display text-sm font-bold text-ink">
+                                {card.title}
+                              </span>
+                              <span className="rounded-full bg-surface/80 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-ink-muted">
+                                {card.tag}
+                              </span>
+                            </div>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-ink-secondary">
+                              “{card.prompt}”
+                            </p>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Subtle voice invite */}
+                  <div className="relative mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-ink-muted">
                     <button
-                      key={s}
                       type="button"
-                      onClick={() => void sendMessage(s)}
-                      className="rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs text-slate-200 transition hover:border-orange-500/60 hover:text-orange-200"
+                      onClick={() => void startVoiceInput()}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 py-1.5 font-semibold text-ink shadow-sm transition hover:border-saffron/50 hover:text-saffron"
                     >
-                      {s}
+                      <Mic className="h-3.5 w-3.5 text-saffron" />
+                      Try Voice Ordering ({voiceLang === "hi-IN" ? "Hinglish" : "English IN"})
                     </button>
-                  ))}
+                    <span>·</span>
+                    <span>Live waveform &amp; neural voice replies built in</span>
+                  </div>
                 </div>
               </div>
             )}
@@ -1583,40 +1805,41 @@ export default function GeniePage() {
                   tc.isError &&
                   tc.result?.code === "BUDGET_EXCEEDED"
               );
-              const isSuperseded =
-                latestActionableMsgIndex > idx;
+              const isSuperseded = latestActionableMsgIndex > idx;
+              const isThisSpeaking = speakingMsgId === m.id;
 
               return (
                 <div
                   key={m.id}
-                  className={`mx-auto flex w-full max-w-3xl flex-col ${
-                    m.role === "user" ? "items-end" : "items-start"
+                  className={`animate-fade-up mx-auto flex w-full max-w-3xl gap-2.5 ${
+                    m.role === "user" ? "justify-end" : "justify-start"
                   }`}
                 >
+                  {m.role === "assistant" && (
+                    <div className="mt-1 hidden shrink-0 sm:block">
+                      <TwiggyLogo size={30} animated={isStreaming && idx === messages.length - 1} />
+                    </div>
+                  )}
+
                   <div
-                    className={`max-w-[90%] rounded-2xl px-4 py-3 text-sm leading-relaxed sm:max-w-2xl ${
+                    className={`group max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-relaxed sm:max-w-2xl ${
                       m.role === "user"
-                        ? "bg-orange-500 font-medium text-slate-950 shadow-md shadow-orange-500/15"
-                        : "border border-slate-800/90 bg-slate-900/90 text-slate-100"
+                        ? "rounded-br-md bg-gradient-to-br from-orange-500 via-orange-600 to-rose-500 font-medium text-white shadow-warm"
+                        : "rounded-bl-md border border-line bg-surface text-ink shadow-warm"
                     }`}
                   >
-                    {m.role === "assistant" &&
-                      m.toolCalls &&
-                      m.toolCalls.length > 0 && (
-                        <ToolTraceList
-                          toolCalls={m.toolCalls}
-                          modelUsed={m.modelUsed}
-                        />
-                      )}
+                    {m.role === "assistant" && m.toolCalls && m.toolCalls.length > 0 && (
+                      <ToolTraceList toolCalls={m.toolCalls} modelUsed={m.modelUsed} />
+                    )}
 
                     {m.role === "user" ? (
-                      <div className="whitespace-pre-wrap">{m.content}</div>
+                      <div className="whitespace-pre-wrap text-[14px]">{m.content}</div>
                     ) : m.content ? (
                       <MarkdownMessage content={m.content} />
                     ) : isStreaming && idx === messages.length - 1 ? (
-                      <div className="flex items-center gap-2 text-xs text-slate-400">
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-orange-400" />
-                        Checking menus &amp; preparing your order…
+                      <div className="flex items-center gap-2.5 py-0.5 text-xs font-medium text-ink-secondary">
+                        <EqualizerBars className="text-saffron" />
+                        <span>{THINKING_PHRASES[thinkingIdx]}</span>
                       </div>
                     ) : null}
 
@@ -1626,13 +1849,12 @@ export default function GeniePage() {
                         disabled={isStreaming}
                         superseded={isSuperseded}
                         onConfirm={() =>
-                          void sendMessage(
-                            "Yes, confirmed—please place the order."
-                          )
+                          void sendMessage("Yes, confirmed—please place the order.")
                         }
-                        onModify={() =>
-                          setInput("Change my cart: ")
-                        }
+                        onModify={() => {
+                          setInput("Change my cart: ");
+                          inputRef.current?.focus();
+                        }}
                       />
                     )}
 
@@ -1647,9 +1869,7 @@ export default function GeniePage() {
                           )
                         }
                         onCancel={() =>
-                          void sendMessage(
-                            "Cancel this preview and keep my order smaller."
-                          )
+                          void sendMessage("Cancel this preview and keep my order smaller.")
                         }
                       />
                     )}
@@ -1671,6 +1891,58 @@ export default function GeniePage() {
                         }
                       />
                     )}
+
+                    {/* Assistant bubble audio & utility bar */}
+                    {m.role === "assistant" && m.content && (
+                      <div className="mt-2.5 flex items-center gap-1.5 border-t border-line/70 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => speakMessage(m.id, m.content, true)}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                            isThisSpeaking
+                              ? "bg-saffron-soft text-saffron"
+                              : "text-ink-muted hover:bg-muted hover:text-ink"
+                          }`}
+                          title={isThisSpeaking ? "Stop reading" : "Listen to Genie"}
+                        >
+                          {isThisSpeaking ? (
+                            <>
+                              <EqualizerBars className="text-saffron" />
+                              <Square className="h-2.5 w-2.5 fill-current" />
+                              Stop
+                            </>
+                          ) : (
+                            <>
+                              <Volume2 className="h-3.5 w-3.5" />
+                              Listen
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => copyMessage(m.id, m.content)}
+                          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium text-ink-muted transition hover:bg-muted hover:text-ink"
+                          title="Copy reply"
+                        >
+                          {copiedMsgId === m.id ? (
+                            <>
+                              <Check className="h-3 w-3 text-cardamom" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              Copy
+                            </>
+                          )}
+                        </button>
+                        {m.modelUsed && (
+                          <span className="ml-auto hidden font-mono text-[10px] text-ink-muted/70 sm:inline">
+                            {m.modelUsed}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </div>
                 </div>
               );
@@ -1678,13 +1950,11 @@ export default function GeniePage() {
 
             {/* G3: Live SSE Order Tracking Card pushed inside chat stream */}
             {activeOrder && (
-              <div className="mx-auto w-full max-w-3xl">
+              <div className="mx-auto w-full max-w-3xl sm:pl-[40px]">
                 <div className="max-w-2xl">
                   <LiveOrderTrackingCard
                     order={activeOrder}
-                    onCancel={(id) =>
-                      void sendMessage(`Cancel my order ${id}`)
-                    }
+                    onCancel={(id) => void sendMessage(`Cancel my order ${id}`)}
                   />
                 </div>
               </div>
@@ -1693,103 +1963,118 @@ export default function GeniePage() {
             <div ref={chatEndRef} />
           </div>
 
-          {/* Composer */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void sendMessage();
-            }}
-            className="border-t border-slate-800/90 bg-slate-900/75 px-4 py-3 backdrop-blur md:px-6"
-          >
-            <div className="mx-auto flex max-w-3xl items-center gap-2">
-              <button
-                type="button"
-                onClick={toggleVoiceInput}
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition ${
-                  isListening
-                    ? "animate-pulse border-red-500 bg-red-500/20 text-red-400"
-                    : "border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
-                }`}
-                title="Voice order (English / Hinglish)"
-              >
-                {isListening ? (
-                  <MicOff className="h-4 w-4" />
-                ) : (
-                  <Mic className="h-4 w-4" />
-                )}
-              </button>
-
-              <input
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder={
-                  token
-                    ? 'Ask Genie in English or Hinglish… e.g. "Spicy veg under ₹300 in 30 mins"'
-                    : backendStatus === "offline"
-                      ? "Connecting to Twiggy Commerce Engine…"
-                      : "Sign in or pick a demo persona to start ordering…"
-                }
-                className="flex-1 rounded-xl border border-slate-700/90 bg-slate-950 px-4 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:border-orange-500 focus:outline-none"
+          {/* Composer + Live Voice Dock */}
+          <div className="border-t border-line bg-surface/80 px-4 py-3 backdrop-blur-xl md:px-6">
+            <div className="mx-auto max-w-3xl">
+              <VoiceDock
+                listening={isListening}
+                interimText={interimTranscript}
+                voiceLang={voiceLang}
+                stream={micStream}
+                onLangChange={setVoiceLang}
+                onCancel={cancelVoiceInput}
+                onFinishSend={finishVoiceAndSend}
               />
 
-              <button
-                type="submit"
-                disabled={isStreaming || !input.trim()}
-                className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-orange-500 px-4 text-sm font-bold text-slate-950 transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-45"
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void sendMessage();
+                }}
+                className="flex items-center gap-2 rounded-2xl border border-line-strong bg-surface p-1.5 shadow-warm transition focus-within:border-saffron/60 focus-within:ring-2 focus-within:ring-saffron/15"
               >
-                {isStreaming ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Send className="h-4 w-4" />
-                )}
-                <span className="hidden sm:inline">Send</span>
-              </button>
+                <button
+                  type="button"
+                  onClick={toggleVoiceInput}
+                  className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition active:scale-95 ${
+                    isListening
+                      ? "bg-gradient-to-br from-rose-500 to-orange-500 text-white shadow-glow"
+                      : "bg-saffron-soft text-saffron hover:brightness-95"
+                  }`}
+                  title={`Voice order (${voiceLang === "hi-IN" ? "Hinglish" : "English IN"})`}
+                >
+                  {isListening ? (
+                    <MicOff className="h-[18px] w-[18px]" />
+                  ) : (
+                    <Mic className="h-[18px] w-[18px]" />
+                  )}
+                </button>
+
+                <input
+                  ref={inputRef}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  placeholder={
+                    token
+                      ? 'Ask or speak in English / Hinglish… "Spicy veg under ₹300 in 30 mins"'
+                      : backendStatus === "offline"
+                        ? "Waking up Twiggy’s kitchens…"
+                        : "Sign in or pick a demo palate to start…"
+                  }
+                  className="flex-1 bg-transparent px-2 py-2 text-sm text-ink placeholder-ink-muted focus:outline-none"
+                />
+
+                <button
+                  type="submit"
+                  disabled={isStreaming || !input.trim()}
+                  className="flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 via-orange-600 to-rose-500 px-4 text-xs font-bold text-white shadow-sm transition hover:brightness-105 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {isStreaming ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="h-4 w-4" />
+                  )}
+                  <span className="hidden sm:inline">Send</span>
+                </button>
+              </form>
             </div>
-          </form>
+          </div>
         </main>
 
         {/* Desktop Right Sidebar */}
-        <aside className="hidden w-80 shrink-0 flex-col border-l border-slate-800/90 bg-slate-900/50 lg:flex xl:w-96">
+        <aside className="hidden w-80 shrink-0 flex-col border-l border-line lg:flex xl:w-96">
           {sidebarContent}
         </aside>
       </div>
 
-      {/* Mobile Cart/Orders Slide-Over Drawer */}
+      {/* Mobile Basket Slide-Over */}
       {mobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/70 backdrop-blur-sm lg:hidden">
-          <div className="h-full w-80 max-w-[90vw] border-l border-slate-800 bg-slate-950 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm lg:hidden">
+          <div className="h-full w-80 max-w-[90vw] border-l border-line bg-surface shadow-2xl">
             {sidebarContent}
           </div>
         </div>
       )}
 
-      {/* Group Order Restaurant Picker Modal (when cart is empty) */}
+      {/* Group Order Kitchen Picker Modal */}
       {showGroupPicker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+          <div className="animate-fade-up w-full max-w-md rounded-3xl border border-line bg-surface p-5 shadow-warm-lg">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">Start a Group Order</h3>
+              <h3 className="font-display text-lg font-extrabold text-ink">
+                Start a Group Table
+              </h3>
               <button
                 type="button"
                 onClick={() => setShowGroupPicker(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800"
+                className="rounded-lg p-1 text-ink-muted hover:bg-muted hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-1 text-xs text-slate-400">
-              Pick an open kitchen in {user?.city || "your city"} so friends can
-              immediately browse safe dishes and add items.
+            <p className="mt-1 text-xs text-ink-secondary">
+              Pick an open kitchen in {user?.city || "your city"} — friends can
+              browse safe dishes right away while your diet shield stays enforced.
             </p>
-            <div className="mt-4 max-h-72 space-y-2 overflow-y-auto">
+            <div className="mt-4 max-h-72 space-y-2 overflow-y-auto pr-1">
               {pickerLoading ? (
-                <div className="flex items-center justify-center py-8 text-xs text-slate-400">
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin text-orange-400" />
-                  Loading open restaurants…
+                <div className="flex items-center justify-center py-8 text-xs text-ink-muted">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin text-saffron" />
+                  Loading open kitchens…
                 </div>
               ) : pickerRestaurants.length === 0 ? (
-                <p className="py-6 text-center text-xs text-slate-500">
-                  No open restaurants match your current filters.
+                <p className="py-6 text-center text-xs text-ink-muted">
+                  No open kitchens match your current filters.
                 </p>
               ) : (
                 pickerRestaurants.map((r) => (
@@ -1797,18 +2082,17 @@ export default function GeniePage() {
                     key={r.id}
                     type="button"
                     onClick={() => void createGroupLink(r.id)}
-                    className="flex w-full items-center justify-between rounded-xl border border-slate-800 bg-slate-950 p-3 text-left transition hover:border-orange-500/60"
+                    className="flex w-full items-center justify-between rounded-2xl border border-line bg-elevated p-3 text-left transition hover:border-saffron/55 hover:bg-surface"
                   >
                     <div>
-                      <div className="text-xs font-bold text-slate-100">
+                      <div className="font-display text-xs font-bold text-ink">
                         {r.name}
                       </div>
-                      <div className="text-[11px] text-slate-400">
-                        {r.cuisine} · {r.estimated_eta_minutes} min · ⭐{" "}
-                        {r.rating}
+                      <div className="text-[11px] text-ink-muted">
+                        {r.cuisine} · {r.estimated_eta_minutes}m · ⭐ {r.rating}
                       </div>
                     </div>
-                    <span className="rounded-lg bg-orange-500/15 px-2.5 py-1 text-[11px] font-semibold text-orange-300">
+                    <span className="rounded-full bg-saffron-soft px-2.5 py-1 text-[11px] font-bold text-saffron">
                       Share
                     </span>
                   </button>
@@ -1819,16 +2103,18 @@ export default function GeniePage() {
         </div>
       )}
 
-      {/* Profile & Preferences Modal */}
+      {/* Profile / Palate Preferences Modal */}
       {showProfileDrawer && user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900 p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+          <div className="animate-fade-up w-full max-w-md rounded-3xl border border-line bg-surface p-5 shadow-warm-lg">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">Profile &amp; Preferences</h3>
+              <h3 className="font-display text-lg font-extrabold text-ink">
+                Palate &amp; Safety Shield
+              </h3>
               <button
                 type="button"
                 onClick={() => setShowProfileDrawer(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800"
+                className="rounded-lg p-1 text-ink-muted hover:bg-muted hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -1850,13 +2136,13 @@ export default function GeniePage() {
               }}
               className="mt-4 space-y-3 text-xs"
             >
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label className="mb-1 block text-slate-400">City</label>
+                  <label className="mb-1 block font-semibold text-ink-secondary">City</label>
                   <select
                     name="city"
                     defaultValue={user.city}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2"
+                    className="w-full rounded-xl border border-line bg-elevated p-2.5 text-ink focus:border-saffron focus:outline-none"
                   >
                     {ALL_CITIES.map((c) => (
                       <option key={c} value={c}>
@@ -1866,13 +2152,11 @@ export default function GeniePage() {
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block text-slate-400">
-                    Dietary Preference
-                  </label>
+                  <label className="mb-1 block font-semibold text-ink-secondary">Diet</label>
                   <select
                     name="diet"
                     defaultValue={user.diet}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2"
+                    className="w-full rounded-xl border border-line bg-elevated p-2.5 text-ink focus:border-saffron focus:outline-none"
                   >
                     <option value="jain">Jain</option>
                     <option value="veg">Vegetarian</option>
@@ -1883,38 +2167,38 @@ export default function GeniePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-slate-400">
+                <label className="mb-1 block font-semibold text-ink-secondary">
                   Delivery Address
                 </label>
                 <input
                   name="address"
                   defaultValue={user.address}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2"
+                  className="w-full rounded-xl border border-line bg-elevated p-2.5 text-ink focus:border-saffron focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-slate-400">
-                  Order Budget Cap (₹, blank for none)
+                <label className="mb-1 block font-semibold text-ink-secondary">
+                  Budget Cap (₹, blank for none)
                 </label>
                 <input
                   name="budget"
                   type="number"
                   min={0}
                   defaultValue={user.budget ?? ""}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2"
+                  className="w-full rounded-xl border border-line bg-elevated p-2.5 text-ink focus:border-saffron focus:outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1.5 block text-slate-400">
+                <label className="mb-1.5 block font-semibold text-ink-secondary">
                   Blocked Allergens
                 </label>
                 <div className="flex flex-wrap gap-2">
                   {ALL_ALLERGENS.map((a) => (
                     <label
                       key={a}
-                      className="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 text-slate-200 hover:border-orange-500/50"
+                      className="flex cursor-pointer items-center gap-1.5 rounded-full border border-line bg-elevated px-3 py-1.5 font-medium text-ink transition hover:border-saffron/50"
                     >
                       <input
                         type="checkbox"
@@ -1932,16 +2216,16 @@ export default function GeniePage() {
                 <button
                   type="button"
                   onClick={() => setShowProfileDrawer(false)}
-                  className="rounded-lg border border-slate-700 px-3 py-1.5 hover:bg-slate-800"
+                  className="rounded-xl border border-line px-3.5 py-2 font-semibold text-ink-secondary hover:bg-muted"
                 >
                   Close
                 </button>
                 <button
                   type="submit"
                   disabled={profileSaving}
-                  className="rounded-lg bg-orange-500 px-4 py-1.5 font-bold text-slate-950 hover:bg-orange-400 disabled:opacity-50"
+                  className="rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-4 py-2 font-bold text-white shadow-sm hover:brightness-105 disabled:opacity-50"
                 >
-                  {profileSaving ? "Saving…" : "Save Preferences"}
+                  {profileSaving ? "Saving…" : "Save Shield"}
                 </button>
               </div>
             </form>
@@ -1949,36 +2233,37 @@ export default function GeniePage() {
         </div>
       )}
 
-      {/* Auth Modal (Login + Complete Signup with Address & Allergen Multi-Select) */}
+      {/* Auth Modal */}
       {showAuthModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-800 bg-slate-900 p-5 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+          <div className="animate-fade-up max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl border border-line bg-surface p-5 shadow-warm-lg">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold">
-                {authMode === "signup"
-                  ? "Create Twiggy Account"
-                  : "Sign In to Twiggy Genie"}
-              </h3>
+              <div className="flex items-center gap-2.5">
+                <TwiggyLogo size={32} animated={false} />
+                <h3 className="font-display text-lg font-extrabold text-ink">
+                  {authMode === "signup" ? "Create Account" : "Sign In"}
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setShowAuthModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800"
+                className="rounded-lg p-1 text-ink-muted hover:bg-muted hover:text-ink"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-slate-950 p-1 text-xs">
+            <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl bg-muted p-1 text-xs">
               <button
                 type="button"
                 onClick={() => {
                   setAuthError("");
                   setAuthMode("login");
                 }}
-                className={`rounded-lg py-1.5 font-semibold transition ${
+                className={`rounded-lg py-1.5 font-bold transition ${
                   authMode === "login"
-                    ? "bg-orange-500 text-slate-950"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-surface text-saffron shadow-sm"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
                 Login
@@ -1989,10 +2274,10 @@ export default function GeniePage() {
                   setAuthError("");
                   setAuthMode("signup");
                 }}
-                className={`rounded-lg py-1.5 font-semibold transition ${
+                className={`rounded-lg py-1.5 font-bold transition ${
                   authMode === "signup"
-                    ? "bg-orange-500 text-slate-950"
-                    : "text-slate-400 hover:text-slate-200"
+                    ? "bg-surface text-saffron shadow-sm"
+                    : "text-ink-muted hover:text-ink"
                 }`}
               >
                 Sign Up
@@ -2000,9 +2285,9 @@ export default function GeniePage() {
             </div>
 
             {authMode === "login" && (
-              <div className="mt-3 rounded-xl border border-slate-800 bg-slate-950/70 p-2.5">
-                <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                  Quick Fill Demo Accounts (password: Twiggy@2026)
+              <div className="mt-3 rounded-2xl border border-line bg-elevated p-3">
+                <div className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                  Quick Fill Demo Accounts · password: Twiggy@2026
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {DEMO_LOGINS.map((dl) => (
@@ -2016,7 +2301,7 @@ export default function GeniePage() {
                           password: "Twiggy@2026",
                         }))
                       }
-                      className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-[11px] font-medium text-slate-200 transition hover:border-orange-500/60 hover:text-orange-300"
+                      className="rounded-full border border-line bg-surface px-2.5 py-1 text-[11px] font-semibold text-ink transition hover:border-saffron/55 hover:text-saffron"
                       title={dl.hint}
                     >
                       {dl.label}
@@ -2027,7 +2312,7 @@ export default function GeniePage() {
             )}
 
             {authError && (
-              <div className="mt-3 rounded-lg border border-red-500/30 bg-red-500/15 p-2.5 text-xs text-red-200">
+              <div className="mt-3 rounded-xl border border-chili/35 bg-chili-soft p-2.5 text-xs font-medium text-chili">
                 {authError}
               </div>
             )}
@@ -2038,10 +2323,8 @@ export default function GeniePage() {
                   required
                   placeholder="Full Name"
                   value={authForm.name}
-                  onChange={(e) =>
-                    setAuthForm({ ...authForm, name: e.target.value })
-                  }
-                  className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5"
+                  onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
+                  className="w-full rounded-xl border border-line bg-elevated p-2.5 text-ink placeholder-ink-muted focus:border-saffron focus:outline-none"
                 />
               )}
               <input
@@ -2049,40 +2332,32 @@ export default function GeniePage() {
                 type="email"
                 placeholder="Email address"
                 value={authForm.email}
-                onChange={(e) =>
-                  setAuthForm({ ...authForm, email: e.target.value })
-                }
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5"
+                onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
+                className="w-full rounded-xl border border-line bg-elevated p-2.5 text-ink placeholder-ink-muted focus:border-saffron focus:outline-none"
               />
               <input
                 required
                 type="password"
                 minLength={authMode === "signup" ? 6 : 1}
                 placeholder={
-                  authMode === "signup"
-                    ? "Password (min 6 characters)"
-                    : "Password"
+                  authMode === "signup" ? "Password (min 6 characters)" : "Password"
                 }
                 value={authForm.password}
-                onChange={(e) =>
-                  setAuthForm({ ...authForm, password: e.target.value })
-                }
-                className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5"
+                onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
+                className="w-full rounded-xl border border-line bg-elevated p-2.5 text-ink placeholder-ink-muted focus:border-saffron focus:outline-none"
               />
 
               {authMode === "signup" && (
                 <>
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <label className="mb-1 block text-[11px] text-slate-400">
+                      <label className="mb-1 block text-[11px] font-semibold text-ink-muted">
                         City
                       </label>
                       <select
                         value={authForm.city}
-                        onChange={(e) =>
-                          setAuthForm({ ...authForm, city: e.target.value })
-                        }
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2"
+                        onChange={(e) => setAuthForm({ ...authForm, city: e.target.value })}
+                        className="w-full rounded-xl border border-line bg-elevated p-2 text-ink"
                       >
                         {ALL_CITIES.map((c) => (
                           <option key={c} value={c}>
@@ -2092,15 +2367,13 @@ export default function GeniePage() {
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] text-slate-400">
+                      <label className="mb-1 block text-[11px] font-semibold text-ink-muted">
                         Diet
                       </label>
                       <select
                         value={authForm.diet}
-                        onChange={(e) =>
-                          setAuthForm({ ...authForm, diet: e.target.value })
-                        }
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2"
+                        onChange={(e) => setAuthForm({ ...authForm, diet: e.target.value })}
+                        className="w-full rounded-xl border border-line bg-elevated p-2 text-ink"
                       >
                         <option value="jain">Jain</option>
                         <option value="veg">Veg</option>
@@ -2109,7 +2382,7 @@ export default function GeniePage() {
                       </select>
                     </div>
                     <div>
-                      <label className="mb-1 block text-[11px] text-slate-400">
+                      <label className="mb-1 block text-[11px] font-semibold text-ink-muted">
                         Budget (₹)
                       </label>
                       <input
@@ -2117,31 +2390,27 @@ export default function GeniePage() {
                         min={0}
                         placeholder="Optional"
                         value={authForm.budget}
-                        onChange={(e) =>
-                          setAuthForm({ ...authForm, budget: e.target.value })
-                        }
-                        className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2"
+                        onChange={(e) => setAuthForm({ ...authForm, budget: e.target.value })}
+                        className="w-full rounded-xl border border-line bg-elevated p-2 text-ink"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="mb-1 block text-[11px] text-slate-400">
+                    <label className="mb-1 block text-[11px] font-semibold text-ink-muted">
                       Delivery Address
                     </label>
                     <input
                       placeholder={`e.g. 12 MG Road, ${authForm.city}`}
                       value={authForm.address}
-                      onChange={(e) =>
-                        setAuthForm({ ...authForm, address: e.target.value })
-                      }
-                      className="w-full rounded-lg border border-slate-700 bg-slate-950 p-2.5"
+                      onChange={(e) => setAuthForm({ ...authForm, address: e.target.value })}
+                      className="w-full rounded-xl border border-line bg-elevated p-2.5 text-ink placeholder-ink-muted focus:border-saffron focus:outline-none"
                     />
                   </div>
 
                   <div>
-                    <label className="mb-1.5 block text-[11px] text-slate-400">
-                      Allergens to Block (optional — none selected by default)
+                    <label className="mb-1.5 block text-[11px] font-semibold text-ink-muted">
+                      Allergens to Block (none selected by default)
                     </label>
                     <div className="flex flex-wrap gap-1.5">
                       {ALL_ALLERGENS.map((alg) => {
@@ -2151,10 +2420,10 @@ export default function GeniePage() {
                             key={alg}
                             type="button"
                             onClick={() => toggleSignupAllergen(alg)}
-                            className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+                            className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
                               selected
-                                ? "border-amber-400/70 bg-amber-500/20 text-amber-200"
-                                : "border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-500 hover:text-slate-200"
+                                ? "border-turmeric/60 bg-turmeric-soft text-turmeric"
+                                : "border-line bg-elevated text-ink-muted hover:border-line-strong hover:text-ink"
                             }`}
                           >
                             {ALLERGEN_LABEL[alg] || alg}
@@ -2170,18 +2439,16 @@ export default function GeniePage() {
                 <button
                   type="button"
                   onClick={() => setShowAuthModal(false)}
-                  className="rounded-lg border border-slate-700 px-3 py-2 hover:bg-slate-800"
+                  className="rounded-xl border border-line px-3.5 py-2 font-semibold text-ink-secondary hover:bg-muted"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={authSubmitting}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-orange-500 px-4 py-2 font-bold text-slate-950 hover:bg-orange-400 disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-orange-500 to-rose-500 px-4 py-2 font-bold text-white shadow-sm hover:brightness-105 disabled:opacity-50"
                 >
-                  {authSubmitting && (
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                  )}
+                  {authSubmitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   {authMode === "signup" ? "Create Account" : "Sign In"}
                 </button>
               </div>

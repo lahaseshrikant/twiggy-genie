@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180" fill="none">
+  <defs>
+    <radialGradient id="tg-apple-bg" cx="28%" cy="18%" r="92%">
+      <stop offset="0%" stop-color="#FFC043"/>
+      <stop offset="48%" stop-color="#F95700"/>
+      <stop offset="100%" stop-color="#B81647"/>
+    </radialGradient>
+    <linearGradient id="tg-apple-body" x1="40" y1="78" x2="140" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FDE8CB"/>
+    </linearGradient>
+    <linearGradient id="tg-apple-steam" x1="56" y1="90" x2="88" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF5E2"/>
+      <stop offset="100%" stop-color="#FFE082"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="180" height="180" rx="42" fill="url(#tg-apple-bg)"/>
+  <circle cx="52" cy="44" r="64" fill="#FFFFFF" fill-opacity="0.08"/>
+
+  <!-- Aroma wisp -->
+  <path
+    d="M49 97C36.5 84.5 39.5 64.5 56 54.5C69 47 78.5 41.5 83 31.5"
+    stroke="url(#tg-apple-steam)"
+    stroke-width="8.5"
+    stroke-linecap="round"
+  />
+
+  <!-- Primary 4-point Genie Spark -->
+  <path
+    d="M97 21L102.2 34.5L115.5 39.5L102.2 44.5L97 58L91.8 44.5L78.5 39.5L91.8 34.5L97 21Z"
+    fill="#FFF9EB"
+  />
+  <circle cx="131" cy="52" r="6" fill="#FFE6A3"/>
+
+  <!-- Lamp dome knob -->
+  <circle cx="94" cy="74.5" r="7.5" fill="#FFF7EB"/>
+
+  <!-- Lamp / Serving Cloche body -->
+  <path
+    d="M31 94C43.5 92.8 49 99.8 53.5 104C59.5 89.2 75.2 80 94 80C116.5 80 133.8 94.8 135.5 115.8H53C48.5 115.8 42.8 110 31 94Z"
+    fill="url(#tg-apple-body)"
+  />
+
+  <!-- Handle curl -->
+  <path
+    d="M132 101.8C144 99 150.5 106.2 147.6 114.6C145.4 120.8 138.8 121.4 133.5 118"
+    stroke="#FFF4DF"
+    stroke-width="8"
+    stroke-linecap="round"
+    fill="none"
+  />
+
+  <!-- Serving platter base -->
+  <rect x="36.5" y="123" width="107" height="12" rx="6" fill="#FFF8EE"/>
+  <path
+    d="M66 144C74.5 149.6 105.5 149.6 114 144"
+    stroke="#FFE4A3"
+    stroke-width="7"
+    stroke-linecap="round"
+  />
+</svg>
