@@ -2,9 +2,9 @@
 
 Twiggy Genie opens Twiggy's 6-city food delivery platform (**120 restaurants** and **3,000 dishes** across Bengaluru, Mumbai, Delhi, Hyderabad, Pune, and Chennai) to any Model Context Protocol (MCP) assistant. Users can order safely from **Claude Desktop, Claude Code, Cursor, MCP Inspector**, or **Genie**—Twiggy's own streaming web agent built on the exact same remote `/mcp` Streamable HTTP tools.
 
-- **Genie Web App (Vercel):** `https://<YOUR_VERCEL_WEB_URL>`
-- **Commerce API Base URL (Render):** `https://<YOUR_RENDER_API_URL>`
-- **Remote Streamable HTTP MCP Endpoint:** `https://<YOUR_RENDER_API_URL>/mcp`
+- **Genie Web App (Vercel):** `https://twiggy-genie-azure-nine.vercel.app`
+- **Commerce API Base URL (Render):** `https://twiggy-genie-api-0g94.onrender.com`
+- **Remote Streamable HTTP MCP Endpoint:** `https://twiggy-genie-api-0g94.onrender.com/mcp`
 - **Architecture Deep Dive:** [`ARCHITECTURE.md`](./ARCHITECTURE.md)
 - **Raw Eval Outputs:** [`evals/report.md`](./evals/report.md) · [`evals/results.json`](./evals/results.json)
 
@@ -85,7 +85,7 @@ Use **Sign In** in the Genie web app (including 1-click **Quick Fill Demo Accoun
 `POST /api/eval/token` provisions an isolated user profile in PostgreSQL (`veg`, `jain`, `eggetarian`, or `nonveg`, normalized allergens, city coordinates, and optional budget in INR) and returns a Bearer token usable directly at `/mcp`:
 
 ```bash
-curl -X POST https://<YOUR_RENDER_API_URL>/api/eval/token \
+curl -X POST https://twiggy-genie-api-0g94.onrender.com/api/eval/token \
   -H "Content-Type: application/json" \
   -d '{
     "diet": "veg",
@@ -112,7 +112,7 @@ npx @modelcontextprotocol/inspector
 ```
 
 - **Transport Type:** `Streamable HTTP`
-- **URL:** `https://<YOUR_RENDER_API_URL>/mcp`
+- **URL:** `https://twiggy-genie-api-0g94.onrender.com/mcp`
 - **Custom Header:** `Authorization: Bearer <YOUR_TOKEN>`
 
 ### 3. Connect via Cursor (`.cursor/mcp.json`)
@@ -121,7 +121,7 @@ npx @modelcontextprotocol/inspector
 {
   "mcpServers": {
     "twiggy-genie": {
-      "url": "https://<YOUR_RENDER_API_URL>/mcp",
+      "url": "https://twiggy-genie-api-0g94.onrender.com/mcp",
       "headers": {
         "Authorization": "Bearer <YOUR_TOKEN>"
       }
@@ -133,7 +133,7 @@ npx @modelcontextprotocol/inspector
 ### 4. Connect via Claude Code CLI
 
 ```bash
-claude mcp add --transport http twiggy-genie https://<YOUR_RENDER_API_URL>/mcp \
+claude mcp add --transport http twiggy-genie https://twiggy-genie-api-0g94.onrender.com/mcp \
   --header "Authorization: Bearer <YOUR_TOKEN>"
 ```
 
@@ -147,7 +147,7 @@ claude mcp add --transport http twiggy-genie https://<YOUR_RENDER_API_URL>/mcp \
       "args": [
         "-y",
         "mcp-remote",
-        "https://<YOUR_RENDER_API_URL>/mcp",
+        "https://twiggy-genie-api-0g94.onrender.com/mcp",
         "--header",
         "Authorization:${TWIGGY_AUTH}"
       ],
@@ -296,6 +296,6 @@ pnpm evals
 3. **Genie Web App (Vercel Hobby):**
    - Import the repository on Vercel with **Root Directory** set to `apps/web`.
    - **Environment Variables:**
-     - `NEXT_PUBLIC_API_URL` = `https://<YOUR_RENDER_API_URL>`
+     - `NEXT_PUBLIC_API_URL` = `https://twiggy-genie-api-0g94.onrender.com`
      - `GEMINI_API_KEY` = `<your_google_ai_studio_key>`
      - `GROQ_API_KEY` = `<your_optional_groq_key>`
