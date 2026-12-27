@@ -101,9 +101,10 @@ async function getGeminiCandidateModels(apiKey: string): Promise<string[]> {
   }
 
   const fallback = [
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.0-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3.8-flash",
   ];
 
   try {
@@ -129,6 +130,7 @@ async function getGeminiCandidateModels(apiKey: string): Promise<string[]> {
           !name.includes("audio") &&
           !name.includes("live") &&
           !name.includes("vision") &&
+          !name.includes("omni") &&
           !name.includes("8b-exp")
       );
 
@@ -147,6 +149,62 @@ async function getGeminiCandidateModels(apiKey: string): Promise<string[]> {
 
     const merged = [...new Set([...discovered, ...fallback])];
     cachedGeminiModels = { models: merged, fetchedAt: Date.now() };
+    return preferredEnv
+      ? [preferredEnv, ...merged.filter((m) => m !== preferredEnv)]
+      : merged;
+  } catch {
+    return preferredEnv ? [preferredEnv, ...fallback] : fallback;
+  }
+}
+
+let cachedGroqModels: { models: string[]; fetchedAt: number } | null = null;
+
+async function getGroqCandidateModels(apiKey: string): Promise<string[]> {
+  const preferredEnv = process.env.GROQ_MODEL?.trim();
+  if (
+    cachedGroqModels &&
+    Date.now() - cachedGroqModels.fetchedAt < 10 * 60 * 1000
+  ) {
+    return preferredEnv
+      ? [
+          preferredEnv,
+          ...cachedGroqModels.models.filter((m) => m !== preferredEnv),
+        ]
+      : cachedGroqModels.models;
+  }
+
+  const fallback = [
+    "openai/gpt-oss-120b",
+    "qwen/qwen3.8-27b",
+    "openai/gpt-oss-20b",
+  ];
+
+  try {
+    const res = await fetch("https://api.groq.com/openai/v1/models", {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!res.ok) return preferredEnv ? [preferredEnv, ...fallback] : fallback;
+    const data = (await res.json()) as { data?: Array<{ id: string }> };
+    const discovered = (data.data ?? [])
+      .map((m) => m.id)
+      .filter(
+        (id) =>
+          !/whisper|orpheus|prompt-guard|safeguard|allam|compound/i.test(id)
+      );
+
+    // Prioritize strongest active tool-calling models first
+    const priorityRank = (id: string) => {
+      if (id === "openai/gpt-oss-120b") return 0;
+      if (id === "qwen/qwen3.8-27b") return 1;
+      if (id === "openai/gpt-oss-20b") return 2;
+      if (id.includes("70b") || id.includes("120b")) return 3;
+      return 4;
+    };
+    discovered.sort((a, b) => priorityRank(a) - priorityRank(b) || a.localeCompare(b));
+
+    const merged = [...new Set([...discovered, ...fallback])];
+    cachedGroqModels = { models: merged, fetchedAt: Date.now() };
     return preferredEnv
       ? [preferredEnv, ...merged.filter((m) => m !== preferredEnv)]
       : merged;
@@ -619,7 +677,7 @@ export async function runGenieTurn(
               break;
             }
             if (resp.status === 429 || resp.status === 503 || resp.status >= 500) {
-              setModelCooldown(modelKey, 60_000);
+              setModelCooldown(modelKey, 120_000);
               switchModel = true;
               break;
             }
@@ -708,14 +766,9 @@ export async function runGenieTurn(
       }
     }
 
-    // Automatic Failover Engine: Groq OpenAI-Compatible Tool Calling
+    // Automatic Failover Engine: Groq OpenAI-Compatible Tool Calling (auto-discovered active models)
     if (groqKey) {
-      const allGroqModels = [
-        process.env.GROQ_MODEL?.trim(),
-        "llama-3.3-70b-versatile",
-        "qwen/qwen3-32b",
-        "llama-3.1-8b-instant",
-      ].filter(Boolean) as string[];
+      const allGroqModels = await getGroqCandidateModels(groqKey);
 
       const readyGroq = allGroqModels.filter(
         (m) => !isCoolingDown(`groq:${m}`)

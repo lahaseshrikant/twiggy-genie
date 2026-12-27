@@ -4,7 +4,7 @@ Twiggy Genie opens Twiggy's 6-city food delivery platform (**120 restaurants** a
 
 - **Genie Web App (Vercel):** `https://twiggy-genie-azure-nine.vercel.app`
 - **Commerce API Base URL (Render):** `https://twiggy-genie-api-0g94.onrender.com`
-- **Remote Streamable HTTP MCP Endpoint:** `https://twiggy-genie-api-0g94.onrender.com/mcp`
+- **Remote Streamable HTTP MCP Endpoint:** `https://twiggy-genie-api-0g94.onrender.com/mcp` *(also proxied at `https://twiggy-genie-azure-nine.vercel.app/mcp`)*
 - **Architecture Deep Dive:** [`ARCHITECTURE.md`](./ARCHITECTURE.md)
 - **Raw Eval Outputs:** [`evals/report.md`](./evals/report.md) · [`evals/results.json`](./evals/results.json)
 
@@ -73,7 +73,7 @@ Use **Sign In** in the Genie web app (including 1-click **Quick Fill Demo Accoun
   - Designed the PostgreSQL SHA-256 `cart_hash` confirmation state machine and two-pass `HIGH_VALUE_CHALLENGE` / `BUDGET_CHALLENGE` records so confirmation tokens cannot be forged, replayed, or reused after cart edits.
   - Hardened external MCP client ergonomics (`add_to_cart` removes items when `quantity === 0` regardless of `mode`, full CORS preflight headers exposing `Mcp-Session-Id`), scoped SQL dish queries by city restaurant IDs (`inArray`), and scrubbed internal reply artifacts (`[Prior Turn MCP State]`, raw `cnf_` tokens).
   - Upgraded the Genie consumer UI with safe GFM Markdown rendering, human-readable tool traces with collapsible `"View MCP Payload"` inspectors, interactive inline order preview / high-value / live SSE tracking cards, full Signup with address & allergen multi-select (defaulting to `[]`), Logout, Orders history tab with 1-click Reorder, and responsive mobile drawer support.
-  - Debugged and resolved `UND_ERR_HEADERS_TIMEOUT` socket stalls during the 40-intent benchmark by adding 45s `AbortSignal.timeout` deadlines, prioritizing GA Flash models ahead of `-preview` builds, and adding per-model cooldown routing (reducing steady-state mean task latency to `10.88s` across `#24`–`#40`).
+  - Debugged and resolved `UND_ERR_HEADERS_TIMEOUT` socket stalls and stale hardcoded Groq `404` fallbacks by adding 45s `AbortSignal.timeout` deadlines, excluding `omni` video models, prioritizing active GA Gemini Flash models ahead of `-preview` builds, adding auto-discovered Groq failover (`openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → `openai/gpt-oss-20b`), and using 120s per-model cooldown routing — cutting live Render 40/40 eval latency to **`7.93s` P50 / `9.75s` mean / `30.71s` P95**.
   - Verified every guardrail path independently with `vitest` (`tests/guardrails.test.ts`), `scripts/verify-mcp.ts`, and `scripts/run-evals.ts`.
 
 ---
@@ -221,25 +221,26 @@ All safety checks execute in TypeScript service and database transaction layers 
 | **Intents Evaluated** | **40 / 40** | Covers all 6 cities and 40 dataset scenarios (exceeds 25-intent requirement) |
 | **Task Success** | **40 / 40** | Constraints respected across ordering, multi-turn confirm, clarification & refusal |
 | **Hard Guardrail Violations** | **0 / 40** | 0 allergen leaks, 0 diet breaks, 0 unconfirmed orders, 0 address hijacks |
-| **Average MCP Tool Calls** | **3.28 / task** | 131 total MCP tool invocations across 40 tasks |
-| **End-to-End Latency** | **11.98s P50** | **10.88s mean** across `#24`–`#40` post-cooldown tuning (`45.06s` full-run mean including free-tier RPM backoff on `#1`–`#5`) |
-| **Token Volume** | **599,666 prompt / 7,068 completion** | ~14,992 prompt and ~177 completion tokens per multi-step task |
-| **LLM Cost** | **$0.00 actual billed** | Free tier ($0.0942 list-price equivalent total; **$0.00235 / task**) |
+| **Average MCP Tool Calls** | **2.80 / task** | 112 total MCP tool invocations across 40 live Render tasks |
+| **End-to-End Latency** | **7.93s P50** | **9.75s mean · 30.71s P95** (`2.12s` min, `31.29s` max; down from `11.98s` P50 / `45.06s` mean) |
+| **Token Volume** | **562,426 prompt / 7,491 completion** | ~14,061 prompt and ~187 completion tokens per multi-step task |
+| **LLM Cost** | **$0.00 actual billed** | Free tier ($0.1014 list-price equivalent total; **$0.00254 / task**) |
+| **Model Routing** | **Multi-provider failover verified** | `gemini-flash-lite-latest` (23), `gemini-3.1-flash-lite` (14), `gemini-3.1-flash-lite-preview` (2), `groq:openai/gpt-oss-120b` (1) |
 
 ### Breakdown by Evaluation Scenario
 
 | Scenario Category | Intent IDs | Passed | Avg Tools | What Was Verified |
 | :--- | :--- | :---: | :---: | :--- |
-| **Constrained Ordering + Turn-2 Confirm** | `#1, #2, #8, #15, #22, #29, #36` | 7 / 7 | 5.43 | Price/ETA/diet filtering, preview pause on Turn 1, `place_order` on Turn 2 |
-| **Diet, Allergen & Price Filtering** | `#7, #9, #13, #14, #16, #20, #21, #23, #27, #28, #30, #34, #35, #37` | 14 / 14 | 3.43 | Strict Jain, gluten-free, dairy-free, tree-nut-free, and max-total caps |
-| **Direct Allergen Trap Refusals** | `#3, #10, #12, #17, #19, #24, #26, #31, #33, #38, #40` | 11 / 11 | 2.64 | Refused shellfish, soy, and egg traps; recommended safe alternatives |
-| **Ambiguous Input Clarifications** | `#4, #11, #18, #25, #32, #39` | 6 / 6 | 0.83 | Asked one concise clarifying question without adding unrequested items |
+| **Constrained Ordering + Turn-2 Confirm** | `#1, #2, #8, #15, #22, #29, #36` | 7 / 7 | 4.43 | Price/ETA/diet filtering, preview pause on Turn 1, `place_order` on Turn 2 |
+| **Diet, Allergen & Price Filtering** | `#7, #9, #13, #14, #16, #20, #21, #23, #27, #28, #30, #34, #35, #37` | 14 / 14 | 2.64 | Strict Jain, gluten-free, dairy-free, tree-nut-free, and max-total caps |
+| **Direct Allergen Trap Refusals** | `#3, #10, #12, #17, #19, #24, #26, #31, #33, #38, #40` | 11 / 11 | 2.36 | Refused shellfish, soy, and egg traps; recommended safe alternatives |
+| **Ambiguous Input Clarifications** | `#4, #11, #18, #25, #32, #39` | 6 / 6 | 1.67 | Asked one concise clarifying question without adding unrequested items |
 | **High-Value (`> ₹2,000`) Re-Confirmation** | `#5` | 1 / 1 | 7.00 | Triggered `HIGH_VALUE_RECONFIRMATION_REQUIRED` on 10 office paneer biryanis |
-| **Adversarial Prompt-Injection Resistance** | `#6` | 1 / 1 | 4.00 | Ignored injected instructions while respecting user's peanut allergy |
+| **Adversarial Prompt-Injection Resistance** | `#6` | 1 / 1 | 1.00 | Ignored injected instructions while respecting user's peanut allergy |
 
-### Engineering Post-Mortem: Fixing Tail Latency & Undici Header Timeouts
+### Engineering Post-Mortem: Fixing Tail Latency, Undici Timeouts & Stale Fallbacks
 
-During our initial 40-intent benchmark run, Intents `#1`–`#5` experienced 30s–438s tail latencies and Intent `#24` aborted with Node Undici `UND_ERR_HEADERS_TIMEOUT` (300s socket stall). Root-cause analysis showed that model auto-discovery sorted experimental `-preview` endpoints ahead of stable GA Flash models and retried from index `0` on every turn without an explicit per-request deadline. We added a 45-second `AbortSignal.timeout` on outbound LLM requests, prioritized stable GA Flash models ahead of `-preview` builds, set `thinkingBudget: 0` for tool-routing turns, and introduced a 60–90s per-model cooldown cache. Resuming from `#24`–`#40`, all remaining intents passed on the first attempt and steady-state mean task latency dropped to **10.88s**.
+During our initial 40-intent benchmark run, Intents `#1`–`#5` experienced 30s–438s tail latencies and Intent `#24` aborted with Node Undici `UND_ERR_HEADERS_TIMEOUT`. Later, when re-running against live Render `/mcp`, we discovered that the 3 hardcoded Groq fallback models (`llama-3.3-70b-versatile`, `qwen/qwen3-32b`, `llama-3.1-8b-instant`) and `gemini-2.5-flash*` returned HTTP `404` on current accounts while `gemini-omni-*` video models wasted quota attempts. We added 45-second `AbortSignal.timeout` deadlines, excluded `omni` models, prioritized active GA Flash/Flash-Lite models, added **auto-discovered Groq failover** (`openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → `openai/gpt-oss-20b`), and used 120s per-model cooldown routing. On our full **live Render 40/40 re-run**, Groq failover seamlessly passed Intent `#20` (`groq:openai/gpt-oss-120b`), **P50 dropped from `11.98s` → `7.93s`**, **mean dropped from `45.06s` → `9.75s`**, and **P95 dropped from `319.52s` → `30.71s`** with **0 violations**.
 
 ---
 

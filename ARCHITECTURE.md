@@ -280,7 +280,7 @@ Genie follows an explicit five-branch decision policy driven by user intent spec
 
 ### 6.2 LLM Routing, Streaming UX & Bonus Subsystems
 
-- **Native Gemini REST + Groq Failover (`packages/shared/src/agent.ts`):** Calls Gemini's native `generateContent` REST format (preserving `modelContent` parts verbatim across multi-step tool calls so Gemini thinking models retain `thoughtSignature` fields, while setting `thinkingBudget: 0` on Flash 2.5 tool-routing calls) and fails over automatically to Groq (`llama-3.3-70b-versatile`, `qwen/qwen3-32b`) on HTTP `429`/`5xx` or 45-second timeouts.
+- **Native Gemini REST + Auto-Discovered Groq Failover (`packages/shared/src/agent.ts`):** Calls Gemini's native `generateContent` / `streamGenerateContent?alt=sse` REST format (preserving `modelContent` parts verbatim across multi-step tool calls so thinking models retain `thoughtSignature` fields, excluding `omni` video models, and setting `thinkingBudget: 0` on Flash 2.5 calls). When Gemini hits HTTP `429`/`5xx`, `404`, or 45s timeouts, it cools the model down for 2–10 minutes and fails over automatically to auto-discovered active Groq tool-calling models (`openai/gpt-oss-120b` → `qwen/qwen3.8-27b` → `openai/gpt-oss-20b`).
 - **NDJSON Progressive Streaming (`G1`):** `POST /api/chat` streams newline-delimited JSON events (`tool_start`, `tool_end`, `text_delta`, `done`) so the browser renders live spinner states, tool execution latencies (`ms`), guardrail error badges, and incremental reply text without waiting for the entire turn to complete.
 - **Preference Memory (`G2`):** `getUserPreferenceMemory()` aggregates completed orders in SQL to compute `favorite_restaurant_name`, `usual_dish`, and `average_spend_inr`, surfacing a one-click reorder chip and system-prompt memory summary.
 - **Voice, Hinglish, Weather & Group Ordering (Bonus):**
@@ -308,7 +308,7 @@ Rather than grading LLM replies by text regexes alone, `scripts/run-evals.ts` ve
   1. Added a 45-second `AbortSignal.timeout(45_000)` on outbound Gemini and Groq HTTP calls.
   2. Updated candidate sorting to prioritize stable GA Flash models ahead of `-preview` / `-exp` endpoints and disabled unnecessary thinking budget (`thinkingBudget: 0`) during tool routing.
   3. Added an in-memory `modelCooldownUntil` map placing timed-out or HTTP `429`/`5xx` models into a 60–90 second cooldown so subsequent turns route directly to healthy models, plus transient socket retry handling in `run-evals.ts`.
-- **Measured Impact:** Resuming from `#24`–`#40`, all remaining intents passed on the first run (`40 / 40` overall, `0` guardrail violations), and mean task latency across `#24`–`#40` dropped from `~256s` (`#1`–`#5`) down to **`10.88s`** (`11.98s` overall P50).
+- **Measured Impact:** On our fresh **40/40 live Render `/mcp` benchmark** (`0` guardrail violations), Groq auto-failover seamlessly passed Intent `#20` (`groq:openai/gpt-oss-120b`), **P50 dropped from `11.98s` → `7.93s`**, **mean dropped from `45.06s` → `9.75s`**, **P95 dropped from `319.52s` → `30.71s`**, and average tools per task fell from `3.28` → **`2.80`**.
 
 ---
 

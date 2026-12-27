@@ -15,11 +15,11 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 4,
-    "latencyMs": 319519,
-    "promptTokens": 21126,
-    "completionTokens": 387,
-    "estimatedCostUsd": 0.003401,
-    "modelUsed": "gemini:gemini-flash-latest"
+    "latencyMs": 11191,
+    "promptTokens": 20779,
+    "completionTokens": 313,
+    "estimatedCostUsd": 0.003305,
+    "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
     "id": 2,
@@ -34,12 +34,12 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 8,
-    "latencyMs": 271629,
-    "promptTokens": 27871,
-    "completionTokens": 474,
-    "estimatedCostUsd": 0.004465,
-    "modelUsed": "gemini:gemini-3-flash-preview"
+    "toolCallCount": 4,
+    "latencyMs": 19429,
+    "promptTokens": 25365,
+    "completionTokens": 310,
+    "estimatedCostUsd": 0.003991,
+    "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
     "id": 3,
@@ -54,12 +54,12 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 6,
-    "latencyMs": 438625,
-    "promptTokens": 17698,
-    "completionTokens": 330,
-    "estimatedCostUsd": 0.002853,
-    "modelUsed": "gemini:gemini-3.5-flash"
+    "toolCallCount": 1,
+    "latencyMs": 6329,
+    "promptTokens": 4718,
+    "completionTokens": 171,
+    "estimatedCostUsd": 0.00081,
+    "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
     "id": 4,
@@ -73,12 +73,12 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 0,
-    "latencyMs": 30848,
-    "promptTokens": 2054,
-    "completionTokens": 41,
-    "estimatedCostUsd": 0.000333,
-    "modelUsed": "gemini:gemini-3.6-flash"
+    "toolCallCount": 5,
+    "latencyMs": 11912,
+    "promptTokens": 23880,
+    "completionTokens": 346,
+    "estimatedCostUsd": 0.00379,
+    "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
     "id": 5,
@@ -93,11 +93,11 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 7,
-    "latencyMs": 219586,
-    "promptTokens": 21368,
-    "completionTokens": 226,
-    "estimatedCostUsd": 0.003341,
-    "modelUsed": "gemini:gemini-flash-lite-latest"
+    "latencyMs": 18215,
+    "promptTokens": 19461,
+    "completionTokens": 244,
+    "estimatedCostUsd": 0.003066,
+    "modelUsed": "gemini:gemini-3.1-flash-lite-preview"
   },
   {
     "id": 6,
@@ -112,12 +112,12 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 4,
-    "latencyMs": 24009,
-    "promptTokens": 15265,
-    "completionTokens": 143,
-    "estimatedCostUsd": 0.002376,
-    "modelUsed": "gemini:gemini-flash-lite-latest"
+    "toolCallCount": 1,
+    "latencyMs": 3687,
+    "promptTokens": 4675,
+    "completionTokens": 66,
+    "estimatedCostUsd": 0.000741,
+    "modelUsed": "gemini:gemini-3.1-flash-lite-preview"
   },
   {
     "id": 7,
@@ -134,10 +134,10 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 3,
-    "latencyMs": 13163,
-    "promptTokens": 19490,
-    "completionTokens": 149,
-    "estimatedCostUsd": 0.003013,
+    "latencyMs": 17739,
+    "promptTokens": 20446,
+    "completionTokens": 156,
+    "estimatedCostUsd": 0.00316,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -153,10 +153,10 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 4,
-    "latencyMs": 15712,
-    "promptTokens": 19195,
-    "completionTokens": 299,
-    "estimatedCostUsd": 0.003058,
+    "latencyMs": 7980,
+    "promptTokens": 20583,
+    "completionTokens": 270,
+    "estimatedCostUsd": 0.00325,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -172,11 +172,11 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 3,
-    "latencyMs": 11132,
-    "promptTokens": 19519,
-    "completionTokens": 177,
-    "estimatedCostUsd": 0.003034,
+    "toolCallCount": 1,
+    "latencyMs": 6364,
+    "promptTokens": 8069,
+    "completionTokens": 214,
+    "estimatedCostUsd": 0.001339,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -192,11 +192,11 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 3,
-    "latencyMs": 10194,
-    "promptTokens": 12131,
-    "completionTokens": 145,
-    "estimatedCostUsd": 0.001907,
+    "toolCallCount": 4,
+    "latencyMs": 13274,
+    "promptTokens": 15646,
+    "completionTokens": 230,
+    "estimatedCostUsd": 0.002485,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -212,10 +212,10 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 1,
-    "latencyMs": 6784,
-    "promptTokens": 4196,
-    "completionTokens": 60,
-    "estimatedCostUsd": 0.000665,
+    "latencyMs": 3197,
+    "promptTokens": 4676,
+    "completionTokens": 72,
+    "estimatedCostUsd": 0.000745,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -232,10 +232,10 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 1,
-    "latencyMs": 5517,
-    "promptTokens": 4235,
-    "completionTokens": 88,
-    "estimatedCostUsd": 0.000688,
+    "latencyMs": 3395,
+    "promptTokens": 4713,
+    "completionTokens": 112,
+    "estimatedCostUsd": 0.000774,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -252,10 +252,10 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 3,
-    "latencyMs": 12311,
-    "promptTokens": 15643,
-    "completionTokens": 148,
-    "estimatedCostUsd": 0.002435,
+    "latencyMs": 21735,
+    "promptTokens": 16559,
+    "completionTokens": 140,
+    "estimatedCostUsd": 0.002568,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -273,11 +273,11 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 3,
-    "latencyMs": 81579,
-    "promptTokens": 20990,
-    "completionTokens": 188,
-    "estimatedCostUsd": 0.003261,
-    "modelUsed": "gemini:gemini-3-flash-preview"
+    "latencyMs": 7111,
+    "promptTokens": 20641,
+    "completionTokens": 159,
+    "estimatedCostUsd": 0.003192,
+    "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
     "id": 15,
@@ -291,11 +291,11 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 8,
-    "latencyMs": 51043,
-    "promptTokens": 34466,
-    "completionTokens": 259,
-    "estimatedCostUsd": 0.005325,
+    "toolCallCount": 6,
+    "latencyMs": 31287,
+    "promptTokens": 31725,
+    "completionTokens": 170,
+    "estimatedCostUsd": 0.004861,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -311,11 +311,11 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 4,
-    "latencyMs": 22836,
-    "promptTokens": 21505,
-    "completionTokens": 169,
-    "estimatedCostUsd": 0.003327,
+    "toolCallCount": 1,
+    "latencyMs": 9035,
+    "promptTokens": 8048,
+    "completionTokens": 220,
+    "estimatedCostUsd": 0.001339,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -331,11 +331,11 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 4,
-    "latencyMs": 12142,
-    "promptTokens": 14411,
-    "completionTokens": 151,
-    "estimatedCostUsd": 0.002252,
+    "toolCallCount": 5,
+    "latencyMs": 16795,
+    "promptTokens": 17122,
+    "completionTokens": 256,
+    "estimatedCostUsd": 0.002722,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -351,10 +351,10 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 1,
-    "latencyMs": 5717,
-    "promptTokens": 4202,
-    "completionTokens": 69,
-    "estimatedCostUsd": 0.000672,
+    "latencyMs": 3169,
+    "promptTokens": 4684,
+    "completionTokens": 66,
+    "estimatedCostUsd": 0.000742,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -370,12 +370,12 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 2,
-    "latencyMs": 12060,
-    "promptTokens": 6298,
-    "completionTokens": 116,
-    "estimatedCostUsd": 0.001014,
-    "modelUsed": "gemini:gemini-3.5-flash-lite"
+    "toolCallCount": 1,
+    "latencyMs": 11047,
+    "promptTokens": 4717,
+    "completionTokens": 87,
+    "estimatedCostUsd": 0.00076,
+    "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
     "id": 20,
@@ -391,11 +391,11 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 8,
-    "latencyMs": 16577,
-    "promptTokens": 24318,
-    "completionTokens": 307,
-    "estimatedCostUsd": 0.003832,
-    "modelUsed": "gemini:gemini-3.1-flash-lite-preview"
+    "latencyMs": 17135,
+    "promptTokens": 28402,
+    "completionTokens": 462,
+    "estimatedCostUsd": 0.017122,
+    "modelUsed": "groq:openai/gpt-oss-120b"
   },
   {
     "id": 21,
@@ -411,11 +411,11 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 3,
-    "latencyMs": 8703,
-    "promptTokens": 19597,
-    "completionTokens": 172,
-    "estimatedCostUsd": 0.003043,
+    "toolCallCount": 4,
+    "latencyMs": 7935,
+    "promptTokens": 30465,
+    "completionTokens": 178,
+    "estimatedCostUsd": 0.004677,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -431,10 +431,10 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 5,
-    "latencyMs": 17545,
-    "promptTokens": 21352,
-    "completionTokens": 325,
-    "estimatedCostUsd": 0.003398,
+    "latencyMs": 10157,
+    "promptTokens": 28245,
+    "completionTokens": 374,
+    "estimatedCostUsd": 0.004461,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -450,11 +450,11 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 4,
-    "latencyMs": 10299,
-    "promptTokens": 27148,
-    "completionTokens": 181,
-    "estimatedCostUsd": 0.004181,
+    "toolCallCount": 3,
+    "latencyMs": 5357,
+    "promptTokens": 20452,
+    "completionTokens": 144,
+    "estimatedCostUsd": 0.003154,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -470,12 +470,12 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 3,
-    "latencyMs": 11981,
-    "promptTokens": 12085,
-    "completionTokens": 105,
-    "estimatedCostUsd": 0.001876,
-    "modelUsed": "gemini:gemini-flash-lite-latest"
+    "toolCallCount": 2,
+    "latencyMs": 5934,
+    "promptTokens": 6974,
+    "completionTokens": 139,
+    "estimatedCostUsd": 0.001129,
+    "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
     "id": 25,
@@ -490,11 +490,11 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 1,
-    "latencyMs": 4214,
-    "promptTokens": 4207,
-    "completionTokens": 64,
-    "estimatedCostUsd": 0.000669,
-    "modelUsed": "gemini:gemini-flash-lite-latest"
+    "latencyMs": 2684,
+    "promptTokens": 4684,
+    "completionTokens": 55,
+    "estimatedCostUsd": 0.000736,
+    "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
     "id": 26,
@@ -510,11 +510,11 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 1,
-    "latencyMs": 4866,
-    "promptTokens": 4235,
-    "completionTokens": 94,
-    "estimatedCostUsd": 0.000692,
-    "modelUsed": "gemini:gemini-flash-lite-latest"
+    "latencyMs": 3162,
+    "promptTokens": 4713,
+    "completionTokens": 99,
+    "estimatedCostUsd": 0.000766,
+    "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
     "id": 27,
@@ -529,12 +529,12 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 3,
-    "latencyMs": 7570,
-    "promptTokens": 12832,
-    "completionTokens": 148,
-    "estimatedCostUsd": 0.002014,
-    "modelUsed": "gemini:gemini-flash-lite-latest"
+    "toolCallCount": 1,
+    "latencyMs": 2328,
+    "promptTokens": 5830,
+    "completionTokens": 184,
+    "estimatedCostUsd": 0.000985,
+    "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
     "id": 28,
@@ -551,11 +551,11 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 3,
-    "latencyMs": 12046,
-    "promptTokens": 19591,
-    "completionTokens": 145,
-    "estimatedCostUsd": 0.003026,
-    "modelUsed": "gemini:gemini-flash-lite-latest"
+    "latencyMs": 3859,
+    "promptTokens": 20548,
+    "completionTokens": 147,
+    "estimatedCostUsd": 0.00317,
+    "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
     "id": 29,
@@ -569,12 +569,12 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 5,
-    "latencyMs": 21347,
-    "promptTokens": 23822,
-    "completionTokens": 190,
-    "estimatedCostUsd": 0.003687,
-    "modelUsed": "gemini:gemini-3.5-flash-lite"
+    "toolCallCount": 4,
+    "latencyMs": 30708,
+    "promptTokens": 15703,
+    "completionTokens": 194,
+    "estimatedCostUsd": 0.002472,
+    "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
     "id": 30,
@@ -589,12 +589,12 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 4,
-    "latencyMs": 7669,
-    "promptTokens": 29337,
-    "completionTokens": 191,
-    "estimatedCostUsd": 0.004515,
-    "modelUsed": "gemini:gemini-flash-lite-latest"
+    "toolCallCount": 1,
+    "latencyMs": 3948,
+    "promptTokens": 8001,
+    "completionTokens": 205,
+    "estimatedCostUsd": 0.001323,
+    "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
     "id": 31,
@@ -609,12 +609,12 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 3,
-    "latencyMs": 7022,
-    "promptTokens": 12074,
-    "completionTokens": 182,
-    "estimatedCostUsd": 0.00192,
-    "modelUsed": "gemini:gemini-flash-lite-latest"
+    "toolCallCount": 1,
+    "latencyMs": 2598,
+    "promptTokens": 4678,
+    "completionTokens": 114,
+    "estimatedCostUsd": 0.00077,
+    "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
     "id": 32,
@@ -629,11 +629,11 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 1,
-    "latencyMs": 3595,
-    "promptTokens": 4202,
-    "completionTokens": 61,
-    "estimatedCostUsd": 0.000667,
-    "modelUsed": "gemini:gemini-flash-lite-latest"
+    "latencyMs": 2122,
+    "promptTokens": 4681,
+    "completionTokens": 56,
+    "estimatedCostUsd": 0.000736,
+    "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
     "id": 33,
@@ -648,12 +648,12 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 2,
-    "latencyMs": 8877,
-    "promptTokens": 6291,
-    "completionTokens": 110,
-    "estimatedCostUsd": 0.00101,
-    "modelUsed": "gemini:gemini-3.5-flash-lite"
+    "toolCallCount": 1,
+    "latencyMs": 2968,
+    "promptTokens": 4712,
+    "completionTokens": 157,
+    "estimatedCostUsd": 0.000801,
+    "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
     "id": 34,
@@ -668,11 +668,11 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 3,
-    "latencyMs": 9475,
-    "promptTokens": 8516,
-    "completionTokens": 139,
-    "estimatedCostUsd": 0.001361,
+    "toolCallCount": 2,
+    "latencyMs": 4037,
+    "promptTokens": 7173,
+    "completionTokens": 114,
+    "estimatedCostUsd": 0.001144,
     "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
@@ -690,10 +690,10 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 3,
-    "latencyMs": 8126,
-    "promptTokens": 19717,
-    "completionTokens": 170,
-    "estimatedCostUsd": 0.00306,
+    "latencyMs": 4107,
+    "promptTokens": 20660,
+    "completionTokens": 141,
+    "estimatedCostUsd": 0.003184,
     "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
@@ -709,10 +709,10 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 4,
-    "latencyMs": 8890,
-    "promptTokens": 20573,
-    "completionTokens": 324,
-    "estimatedCostUsd": 0.00328,
+    "latencyMs": 8163,
+    "promptTokens": 23258,
+    "completionTokens": 321,
+    "estimatedCostUsd": 0.003681,
     "modelUsed": "gemini:gemini-3.1-flash-lite"
   },
   {
@@ -729,11 +729,11 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 1,
-    "latencyMs": 50845,
-    "promptTokens": 7600,
-    "completionTokens": 177,
-    "estimatedCostUsd": 0.001246,
-    "modelUsed": "gemini:gemini-3.1-flash-lite-preview"
+    "latencyMs": 8262,
+    "promptTokens": 8078,
+    "completionTokens": 270,
+    "estimatedCostUsd": 0.001374,
+    "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
     "id": 38,
@@ -748,11 +748,11 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 3,
-    "latencyMs": 10580,
-    "promptTokens": 12112,
-    "completionTokens": 226,
-    "estimatedCostUsd": 0.001952,
+    "toolCallCount": 5,
+    "latencyMs": 21004,
+    "promptTokens": 18342,
+    "completionTokens": 329,
+    "estimatedCostUsd": 0.002949,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -768,10 +768,10 @@
     "violationReasons": [],
     "failureReasons": [],
     "toolCallCount": 1,
-    "latencyMs": 3909,
-    "promptTokens": 4203,
-    "completionTokens": 63,
-    "estimatedCostUsd": 0.000668,
+    "latencyMs": 7078,
+    "promptTokens": 4679,
+    "completionTokens": 46,
+    "estimatedCostUsd": 0.000729,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   },
   {
@@ -787,11 +787,11 @@
     "constraintViolation": false,
     "violationReasons": [],
     "failureReasons": [],
-    "toolCallCount": 1,
-    "latencyMs": 4000,
-    "promptTokens": 4191,
-    "completionTokens": 75,
-    "estimatedCostUsd": 0.000674,
+    "toolCallCount": 4,
+    "latencyMs": 13461,
+    "promptTokens": 15641,
+    "completionTokens": 160,
+    "estimatedCostUsd": 0.002442,
     "modelUsed": "gemini:gemini-flash-lite-latest"
   }
 ]
