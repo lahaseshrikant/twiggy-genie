@@ -103,7 +103,7 @@ Response:
 }
 ```
 
-*(For local testing against `pnpm dev:api`, replace `https://<YOUR_RENDER_API_URL>` with `http://127.0.0.1:4000`.)*
+*(For local testing against `pnpm dev:api`, replace `https://twiggy-genie-api-0g94.onrender.com` with `http://127.0.0.1:4000`.)*
 
 ### 2. Connect via MCP Inspector
 
@@ -289,7 +289,7 @@ pnpm evals
 
 1. **Database (Neon Free Tier):** Run `pnpm db:push && pnpm db:seed` locally against your Neon pooled `DATABASE_URL` so all 120 restaurants (`R001`–`R120`) and 3,000 dishes (`D0001`–`D3000`) are pre-populated.
 2. **Commerce API + `/mcp` Server (Render Free Web Service):**
-   - Connect your public GitHub repository on Render (uses [`render.yaml`](./render.yaml)).
+   - Connect your public GitHub repository on Render and create a Node Web Service with the settings below.
    - **Build Command:** `corepack enable && pnpm install && pnpm --filter @twiggy/api build`
    - **Start Command:** `pnpm --filter @twiggy/api start`
    - **Environment Variables:** `DATABASE_URL`, `JWT_SECRET`, `NODE_ENV=production`

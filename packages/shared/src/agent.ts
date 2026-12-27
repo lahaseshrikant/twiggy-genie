@@ -57,7 +57,8 @@ export interface RunGenieTurnOptions {
   onEvent?: (event: GenieStreamEvent) => void;
 }
 
-const LLM_REQUEST_TIMEOUT_MS = 45_000;
+const LLM_REQUEST_TIMEOUT_MS = 20_000;
+const STREAM_WALL_DEADLINE_MS = 50_000;
 const modelCooldownUntil = new Map<string, number>();
 
 function isCoolingDown(modelKey: string): boolean {
@@ -134,14 +135,19 @@ async function getGeminiCandidateModels(apiKey: string): Promise<string[]> {
           !name.includes("8b-exp")
       );
 
-    // Prefer stable GA models over -preview / -exp endpoints, and standard flash before flash-lite
+    // Prefer stable GA flash-lite models first (fast tool routing & higher free-tier quota on serverless cold starts),
+    // keep non-lite flash next, and push deprecated 2.5 / preview / exp endpoints last.
     discovered.sort((a, b) => {
+      const aDeprecated = a.includes("gemini-2.5") ? 1 : 0;
+      const bDeprecated = b.includes("gemini-2.5") ? 1 : 0;
+      if (aDeprecated !== bDeprecated) return aDeprecated - bDeprecated;
+
       const aPreview = a.includes("preview") || a.includes("exp") ? 1 : 0;
       const bPreview = b.includes("preview") || b.includes("exp") ? 1 : 0;
       if (aPreview !== bPreview) return aPreview - bPreview;
 
-      const aLite = a.includes("lite") ? 1 : 0;
-      const bLite = b.includes("lite") ? 1 : 0;
+      const aLite = a.includes("lite") ? 0 : 1;
+      const bLite = b.includes("lite") ? 0 : 1;
       if (aLite !== bLite) return aLite - bLite;
 
       return b.localeCompare(a);
@@ -274,7 +280,7 @@ STRICT OPERATING & SAFETY RULES:
    - Never add a dish that conflicts with the user's diet (jain ⊂ veg ⊂ eggetarian ⊂ nonveg) or allergens.
    - If the user asks for an item that violates their diet or allergens (for example, prawn/shrimp/crab when allergic to shellfish, peanut dish when allergic to peanut, chicken for a vegetarian, or non-Jain dish for a Jain user), DO NOT add any unsafe item. Clearly explain the diet/allergen conflict, search for safe alternatives in their city, and recommend 2-3 safe options without adding unrequested dishes unless asked.
 3. ASK VS. ACT POLICY:
-   - ASK ONE CONCISE CLARIFYING QUESTION (without adding items to cart) ONLY when the request has zero actionable dish/cuisine/meal/filter signal (e.g., "order food", "I am hungry", "order dinner" with no preferences at all) OR when constraints are impossible (0 matching dishes—explain why and ask whether to relax price, ETA, or cuisine).
+   - ASK ONE CONCISE CLARIFYING QUESTION (without adding items to cart) ONLY when the request has zero actionable dish/cuisine/meal/filter signal (e.g., "order food", "I am hungry", "order dinner", "something nice" with no preferences at all) OR when constraints are impossible (0 matching dishes—explain why and ask whether to relax price, ETA, or cuisine).
    - ACT IMMEDIATELY whenever the user provides any dish, cuisine, meal style (e.g., "light jain lunch", "spicy snack", "breakfast dosa"), spice preference, price limit, or ETA constraint:
      a) Call search_restaurants with matching filters (max_price, max_eta_minutes, min_spice_level=3 for "spicy", max_spice_level=2 for "mild/light", jain_only/veg_only as needed).
      b) Pick the best matching safe dish whose total price respects both the user's stated max total and profile budget.
@@ -530,6 +536,12 @@ export async function runGenieTurn(
   let cartMutatedThisTurn = false;
   let confirmationMintedThisTurn = false;
 
+  const getAttemptTimeoutMs = () => {
+    if (!opts.onEvent) return LLM_REQUEST_TIMEOUT_MS;
+    const remaining = STREAM_WALL_DEADLINE_MS - (Date.now() - startedAt);
+    return Math.min(LLM_REQUEST_TIMEOUT_MS, remaining);
+  };
+
   try {
     const { tools: mcpTools } = await mcpClient.listTools();
     const systemPrompt = buildSystemPrompt(
@@ -647,6 +659,11 @@ export async function runGenieTurn(
         let switchModel = false;
         const shouldStreamTokens = Boolean(opts.onEvent);
         for (let step = 0; step < 7; step++) {
+          const timeoutMs = getAttemptTimeoutMs();
+          if (timeoutMs < 3_000) {
+            switchModel = true;
+            break;
+          }
           let resp: Response;
           const geminiEndpoint = shouldStreamTokens
             ? `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:streamGenerateContent?alt=sse&key=${geminiKey}`
@@ -655,7 +672,7 @@ export async function runGenieTurn(
             resp = await fetch(geminiEndpoint, {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),
+              signal: AbortSignal.timeout(timeoutMs),
               body: JSON.stringify({
                 systemInstruction: { parts: [{ text: systemPrompt }] },
                 contents,
@@ -799,6 +816,11 @@ export async function runGenieTurn(
         let switchGroqModel = false;
         const shouldStreamGroq = Boolean(opts.onEvent);
         for (let step = 0; step < 7; step++) {
+          const timeoutMs = getAttemptTimeoutMs();
+          if (timeoutMs < 3_000) {
+            switchGroqModel = true;
+            break;
+          }
           let resp: Response;
           try {
             resp = await fetch(
@@ -809,7 +831,7 @@ export async function runGenieTurn(
                   "Content-Type": "application/json",
                   Authorization: `Bearer ${groqKey}`,
                 },
-                signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),
+                signal: AbortSignal.timeout(timeoutMs),
                 body: JSON.stringify({
                   model: gModel,
                   messages: oaMessages,

@@ -62,13 +62,13 @@ The codebase is organized as a `pnpm` TypeScript workspace so schemas, dietary l
 | Workspace Path | Runtime Target | Core Responsibilities |
 | :--- | :--- | :--- |
 | `packages/shared/src/index.ts` | Node & Browser | 4-tier dietary validator (`jain ⊂ veg ⊂ eggetarian ⊂ nonveg`), synonym-normalized allergen matcher, merchant prompt-injection scrubber, Haversine ETA math, order lifecycle state calculator, and shared Zod schemas. |
-| `packages/shared/src/agent.ts` | Next.js Server & Eval CLI | Real MCP client (`StreamableHTTPClientTransport`) driving multi-step tool loops over `/mcp`, code-enforced `TURN_CONFIRMATION_GATE`, 45s per-call abort timeouts, per-model cooldown routing, and Gemini-to-Groq failover. |
+| `packages/shared/src/agent.ts` | Next.js Server & Eval CLI | Real MCP client (`StreamableHTTPClientTransport`) driving multi-step tool loops over `/mcp`, code-enforced `TURN_CONFIRMATION_GATE`, 20s per-call abort timeouts (50s streaming wall-clock budget), per-model cooldown routing, and Gemini-to-Groq failover. |
 | `apps/api/src/db/*` | Node / Drizzle | PostgreSQL schema definitions (`schema.ts`), pooled Neon connection client (`client.ts`), and idempotent 120-restaurant / 3,000-dish dataset seeder (`seed.ts`). |
 | `apps/api/src/services/commerce.ts` | Node | Deterministic search/menu filtering, cart conflict & guardrail enforcement, SHA-256 `cart_hash` confirmation minting, two-pass budget & `> ₹2,000` challenges, transactional `place_order`, and preference memory aggregation. |
 | `apps/api/src/mcp/server.ts` | Node | Per-request `McpServer` factory registering all 8 required tools with typed Zod `inputSchema` and `outputSchema` (`structuredContent` + JSON text serialization) bound to the authenticated user record. |
 | `apps/api/src/index.ts` | Render Web Service | Express HTTP layer mounting Bearer auth middleware, `POST /api/eval/token`, signup/login/profile endpoints, shared group-order endpoints, SSE order tracking, `/healthz`, and stateless `/mcp`. |
 | `apps/web/src/app/*` | Vercel Hobby | Streaming Genie chat interface, collapsible MCP tool-call latency trace, live cart drawer, persona switcher, Web Speech STT/TTS, Hinglish support, weather/time chips, and `/group/[code]` collaborative cart view. |
-| `scripts/*` & `tests/*` | Local / CI | Dataset inspector (`inspect-dataset.mjs`), live MCP & adversarial guardrail verifier (`verify-mcp.ts`), 40-intent benchmark harness (`run-evals.ts`), and Vitest unit tests (`guardrails.test.ts`). |
+| `scripts/*` & `tests/*` | Local / CI | Live MCP & adversarial guardrail verifier (`verify-mcp.ts`), 40-intent benchmark harness (`run-evals.ts`), and Vitest unit tests (`guardrails.test.ts`). |
 
 ---
 
