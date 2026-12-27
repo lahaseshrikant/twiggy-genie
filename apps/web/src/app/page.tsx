@@ -10,6 +10,7 @@ import {
   CloudRain,
   CloudSun,
   Copy,
+  Dices,
   ExternalLink,
   Flame,
   History,
@@ -45,6 +46,9 @@ import {
 import { EqualizerBars, TwiggyLogo } from "@/components/TwiggyLogo";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { AudioSettingsPopover, VoiceDock } from "@/components/VoiceDock";
+import { CulinaryAtelierBg } from "@/components/CulinaryAtelierBg";
+import { SpiceConfetti } from "@/components/SpiceConfetti";
+import { SpotlightCard } from "@/components/SpotlightCard";
 import { playSound, speakConcierge, stopSpeaking } from "@/lib/sound";
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").replace(
@@ -172,6 +176,14 @@ const THINKING_PHRASES = [
   "Curating the tastiest picks for you…",
 ];
 
+const ROULETTE_CRAVINGS = [
+  "Surprise me with a top-rated spicy dinner under ₹350",
+  "Something crispy, tangy and comforting under ₹300 in 30 mins",
+  "350 ke andar kuch mazedaar chef special mangwa do",
+  "A warm soul-soothing meal with mild spice under ₹320",
+  "Best-rated crowd favorite nearby under ₹400",
+];
+
 const EMPTY_AUTH_FORM = {
   name: "",
   email: "",
@@ -207,6 +219,9 @@ export default function GeniePage() {
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [mutatingDishId, setMutatingDishId] = useState<string | null>(null);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const [confettiKey, setConfettiKey] = useState(0);
+  const [isSpinningRoulette, setIsSpinningRoulette] = useState(false);
+  const [roulettePreview, setRoulettePreview] = useState<string | null>(null);
 
   // Auth & Profile modals
   const [showAuthModal, setShowAuthModal] = useState(false);
@@ -532,6 +547,7 @@ export default function GeniePage() {
         const updated = JSON.parse(ev.data);
         if (updated.status === "DELIVERED" && prevOrderStatusRef.current !== "DELIVERED") {
           playSound("delivered", soundFxEnabled);
+          setConfettiKey((k) => k + 1);
           pushToast("success", `Order from ${updated.restaurant_name} has arrived!`);
         }
         prevOrderStatusRef.current = updated.status;
@@ -816,6 +832,32 @@ export default function GeniePage() {
     });
   }
 
+  function spinChefRoulette() {
+    if (isSpinningRoulette || isStreaming) return;
+    setIsSpinningRoulette(true);
+    playSound("mic-on", soundFxEnabled);
+    let ticks = 0;
+    const totalTicks = 8;
+    const winner =
+      ROULETTE_CRAVINGS[Math.floor(Math.random() * ROULETTE_CRAVINGS.length)];
+
+    const timer = setInterval(() => {
+      ticks += 1;
+      if (ticks < totalTicks) {
+        setRoulettePreview(ROULETTE_CRAVINGS[ticks % ROULETTE_CRAVINGS.length]);
+      } else {
+        clearInterval(timer);
+        setRoulettePreview(winner);
+        setIsSpinningRoulette(false);
+        playSound("verified", soundFxEnabled);
+        setTimeout(() => {
+          setRoulettePreview(null);
+          void sendMessage(winner);
+        }, 380);
+      }
+    }, 85);
+  }
+
   async function sendMessage(overrideText?: string) {
     const text = (overrideText ?? input).trim();
     if (!text) return;
@@ -932,6 +974,7 @@ export default function GeniePage() {
               playSound("verified", soundFxEnabled);
             } else if (ev.trace.name === "place_order") {
               playSound("order-placed", soundFxEnabled);
+              setConfettiKey((k) => k + 1);
             }
 
             if (["add_to_cart", "place_order", "cancel_order"].includes(ev.trace.name)) {
@@ -1323,7 +1366,8 @@ export default function GeniePage() {
                   <div className="mt-2.5 flex items-center justify-between border-t border-line pt-2.5">
                     <span className="text-xs font-semibold text-ink-secondary">Total</span>
                     <span
-                      className={`font-display text-lg font-extrabold ${
+                      key={cart.total_amount}
+                      className={`animate-pop-bump font-display text-lg font-extrabold ${
                         cart.exceeds_high_value_threshold || cart.exceeds_budget
                           ? "text-turmeric"
                           : "text-cardamom"
@@ -1356,10 +1400,11 @@ export default function GeniePage() {
                     setMobileDrawerOpen(false);
                     void sendMessage("Preview my cart and check if it's ready to order.");
                   }}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-orange-500 via-orange-600 to-rose-500 py-3 text-xs font-bold text-white shadow-glow transition hover:brightness-105 active:scale-[0.98] disabled:opacity-50"
+                  className="group relative flex w-full items-center justify-center gap-1.5 overflow-hidden rounded-2xl bg-gradient-to-r from-orange-500 via-orange-600 to-rose-500 py-3 text-xs font-bold text-white shadow-glow transition hover:brightness-105 active:scale-[0.98] disabled:opacity-50"
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Review &amp; Place Order
+                  <span className="pointer-events-none absolute inset-0 shimmer-overlay animate-shimmer opacity-50" />
+                  <Sparkles className="relative h-3.5 w-3.5 transition-transform group-hover:rotate-12" />
+                  <span className="relative">Review &amp; Place Order</span>
                 </button>
               </div>
             )}
@@ -1466,7 +1511,14 @@ export default function GeniePage() {
   );
 
   return (
-    <div className="genie-canvas-bg flex h-screen flex-col overflow-hidden text-ink">
+    <div className="genie-canvas-bg relative flex h-screen flex-col overflow-hidden text-ink">
+      {/* Subtle living culinary atelier ambient backdrop + paper grain + mandala */}
+      <CulinaryAtelierBg intensity="subtle" />
+      <SpiceConfetti burstKey={confettiKey} />
+
+      {/* Breathing aurora hairline ribbon */}
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2.5px] aurora-hairline animate-aurora-flow" />
+
       {/* Toast Notifications */}
       <div className="pointer-events-none fixed right-4 top-16 z-[70] flex flex-col gap-2">
         {toasts.map((t) => (
@@ -1707,51 +1759,93 @@ export default function GeniePage() {
           <div className="relative z-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4 md:px-6">
             {messages.length === 0 && !isBootstrapping && (
               <div className="animate-fade-up mx-auto my-auto flex min-h-full max-w-xl items-center justify-center py-2">
-                <div className="relative w-full overflow-hidden rounded-3xl border border-line bg-surface/90 p-5 shadow-warm-lg backdrop-blur-md sm:p-6">
+                <div className="relative w-full overflow-hidden rounded-3xl border border-line bg-surface/90 p-5 shadow-warm-lg backdrop-blur-xl sm:p-7">
                   {/* Soft decorative glow */}
-                  <div className="pointer-events-none absolute -right-14 -top-14 h-36 w-36 rounded-full bg-gradient-to-br from-orange-400/20 to-rose-400/15 blur-3xl" />
-                  <div className="pointer-events-none absolute -bottom-14 -left-14 h-36 w-36 rounded-full bg-gradient-to-tr from-emerald-400/15 to-amber-300/15 blur-3xl" />
+                  <div className="pointer-events-none absolute -right-14 -top-14 h-44 w-44 rounded-full bg-gradient-to-br from-orange-400/25 to-rose-400/18 blur-3xl" />
+                  <div className="pointer-events-none absolute -bottom-14 -left-14 h-44 w-44 rounded-full bg-gradient-to-tr from-emerald-400/18 to-amber-300/18 blur-3xl" />
 
                   <div className="relative flex flex-col items-center text-center">
-                    <div className="animate-float-soft mb-3 rounded-[18px] p-0.5 shadow-glow">
-                      <TwiggyLogo size={50} animated />
+                    {/* Orbiting culinary signature pills flanking the glowing logo */}
+                    <div className="relative mb-3.5 flex items-center justify-center">
+                      <span
+                        className="pointer-events-none absolute -left-24 hidden animate-orbit-float items-center gap-1 rounded-full border border-saffron/20 bg-surface/85 px-2.5 py-0.5 text-[10px] font-bold text-saffron shadow-sm backdrop-blur sm:inline-flex"
+                        style={{ animationDelay: "-0.8s" }}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-saffron" />
+                        Hinglish
+                      </span>
+                      <span
+                        className="pointer-events-none absolute -right-24 hidden animate-orbit-float items-center gap-1 rounded-full border border-cardamom/25 bg-surface/85 px-2.5 py-0.5 text-[10px] font-bold text-cardamom shadow-sm backdrop-blur sm:inline-flex"
+                        style={{ animationDelay: "-2.2s" }}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-cardamom" />
+                        Allergen Safe
+                      </span>
+                      <div className="animate-float-soft rounded-[20px] p-0.5 shadow-glow ring-1 ring-white/30">
+                        <TwiggyLogo size={54} animated />
+                      </div>
                     </div>
+
                     <div className="inline-flex items-center gap-1.5 rounded-full border border-saffron/25 bg-saffron-soft px-2.5 py-0.5 text-[10px] font-bold text-saffron">
                       <Sparkles className="h-3 w-3" />
                       {user
                         ? `Safe kitchens in ${user.city} · ${user.diet.toUpperCase()}`
                         : "120 Kitchens · 3,000 Dishes · MCP Guarded"}
                     </div>
-                    <h2 className="mt-2.5 font-display text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
+                    <h2 className="mt-3 font-display text-xl font-extrabold tracking-tight text-ink sm:text-[26px] sm:leading-tight">
                       Speak your craving.{" "}
-                      <span className="bg-gradient-to-r from-orange-500 via-rose-500 to-amber-500 bg-clip-text text-transparent">
-                        We handle the magic.
+                      <span className="relative inline-block">
+                        <span className="bg-gradient-to-r from-orange-500 via-rose-500 to-amber-500 bg-clip-text text-transparent">
+                          We handle the magic.
+                        </span>
+                        {/* Hand-drawn artisanal brush underline */}
+                        <svg
+                          viewBox="0 0 220 12"
+                          fill="none"
+                          className="pointer-events-none absolute -bottom-1 left-0 w-full opacity-75"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M2 8.5C46 2.5 112 10.5 162 5.5C186 3.2 204 4.2 218 6.5"
+                            stroke="url(#magic-underline)"
+                            strokeWidth="2.8"
+                            strokeLinecap="round"
+                          />
+                          <defs>
+                            <linearGradient id="magic-underline" x1="0" y1="0" x2="220" y2="0" gradientUnits="userSpaceOnUse">
+                              <stop stopColor="#F97316" />
+                              <stop offset="0.55" stopColor="#F43F5E" />
+                              <stop offset="1" stopColor="#FBBF24" />
+                            </linearGradient>
+                          </defs>
+                        </svg>
                       </span>
                     </h2>
-                    <p className="mt-1.5 max-w-md text-xs leading-relaxed text-ink-secondary">
+                    <p className="mt-2.5 max-w-md text-xs leading-relaxed text-ink-secondary">
                       Chat or tap the mic in English or Hinglish. Genie filters
                       allergens, enforces your diet and budget in code, and tracks
                       every order live.
                     </p>
                   </div>
 
-                  {/* Creative Craving Bento Grid */}
-                  <div className="relative mt-4 grid gap-2 sm:grid-cols-2">
+                  {/* Creative Craving Bento Grid with 3D Magnetic Spotlight */}
+                  <div className="relative mt-5 grid gap-2.5 sm:grid-cols-2">
                     {CRAVING_CARDS.map((card) => {
                       const Icon = card.icon;
                       return (
-                        <button
+                        <SpotlightCard
                           key={card.title}
-                          type="button"
+                          as="button"
+                          tiltMax={4}
                           onClick={() => void sendMessage(card.prompt)}
-                          className={`group flex items-start gap-2.5 rounded-2xl border bg-gradient-to-br p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-warm active:translate-y-0 ${card.tone}`}
+                          className={`group flex items-start gap-2.5 rounded-2xl border bg-gradient-to-br p-3 text-left transition-shadow hover:shadow-warm-lg active:scale-[0.99] ${card.tone}`}
                         >
                           <span
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-110 ${card.iconTone}`}
+                            className={`relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-transform duration-300 group-hover:rotate-6 group-hover:scale-110 ${card.iconTone}`}
                           >
                             <Icon className="h-3.5 w-3.5" />
                           </span>
-                          <div className="min-w-0">
+                          <div className="relative z-10 min-w-0">
                             <div className="flex flex-wrap items-center gap-1">
                               <span className="font-display text-[13px] font-bold text-ink">
                                 {card.title}
@@ -1764,23 +1858,40 @@ export default function GeniePage() {
                               “{card.prompt}”
                             </p>
                           </div>
-                        </button>
+                        </SpotlightCard>
                       );
                     })}
                   </div>
 
-                  {/* Subtle voice invite */}
+                  {/* Live Roulette Preview Banner */}
+                  {roulettePreview && (
+                    <div className="animate-fade-up relative mt-3 rounded-xl border border-saffron/35 bg-saffron-soft/75 px-3 py-2 text-center text-[11px] font-bold text-saffron">
+                      <span className="mr-1.5">✨</span>
+                      {roulettePreview}
+                    </div>
+                  )}
+
+                  {/* Voice & Chef's Surprise Roulette Invites */}
                   <div className="relative mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] text-ink-muted">
                     <button
                       type="button"
                       onClick={() => void startVoiceInput()}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3 py-1.5 font-semibold text-ink shadow-sm transition hover:border-saffron/50 hover:text-saffron"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface px-3.5 py-1.5 font-semibold text-ink shadow-sm transition hover:border-saffron/55 hover:text-saffron active:scale-95"
                     >
                       <Mic className="h-3.5 w-3.5 text-saffron" />
-                      Try Voice Ordering ({voiceLang === "hi-IN" ? "Hinglish" : "English IN"})
+                      Voice Order ({voiceLang === "hi-IN" ? "Hinglish" : "English IN"})
                     </button>
-                    <span className="hidden sm:inline">·</span>
-                    <span className="hidden sm:inline">Live waveform &amp; neural voice built in</span>
+                    <button
+                      type="button"
+                      disabled={isSpinningRoulette || isStreaming}
+                      onClick={spinChefRoulette}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-saffron/35 bg-gradient-to-r from-orange-500/12 via-rose-500/12 to-amber-500/12 px-3.5 py-1.5 font-bold text-saffron shadow-sm transition hover:brightness-105 active:scale-95 disabled:opacity-60"
+                    >
+                      <Dices
+                        className={`h-3.5 w-3.5 ${isSpinningRoulette ? "animate-spin" : ""}`}
+                      />
+                      {isSpinningRoulette ? "Spinning…" : "Surprise Me"}
+                    </button>
                   </div>
                 </div>
               </div>

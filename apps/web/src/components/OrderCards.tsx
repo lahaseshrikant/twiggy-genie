@@ -38,18 +38,20 @@ export function OrderPreviewCard({
 }: OrderPreviewCardProps) {
   const items: any[] = Array.isArray(preview?.items) ? preview.items : [];
   return (
-    <div className="animate-fade-up mt-3 w-full max-w-lg overflow-hidden rounded-2xl border border-cardamom/35 bg-gradient-to-br from-cardamom-soft/65 via-surface to-surface p-3.5 text-xs shadow-warm">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 receipt-divider">
+    <div className="animate-fade-up relative mt-3 w-full max-w-lg overflow-hidden rounded-2xl border border-cardamom/40 bg-gradient-to-br from-cardamom-soft/75 via-surface to-elevated p-3.5 text-xs shadow-warm-lg">
+      {/* Subtle golden reservation shimmer strip along top */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[2.5px] aurora-hairline animate-aurora-flow opacity-80" />
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 pt-0.5 receipt-divider">
         <div>
           <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-cardamom">
             <ShieldCheck className="h-3.5 w-3.5" />
-            All Safety Checks Cleared
+            Golden Ticket · All Safety Checks Cleared
           </div>
           <div className="mt-0.5 font-display text-sm font-extrabold text-ink sm:text-[15px]">
             {preview.restaurant?.name || "Selected Kitchen"}
           </div>
         </div>
-        <div className="flex items-center gap-1 rounded-full bg-cardamom/15 px-2.5 py-0.5 text-[11px] font-bold text-cardamom">
+        <div className="flex items-center gap-1 rounded-full border border-cardamom/25 bg-cardamom/15 px-2.5 py-0.5 text-[11px] font-bold text-cardamom">
           <Clock className="h-3 w-3" />
           ETA {preview.eta_minutes ?? "--"} min
         </div>
@@ -96,10 +98,11 @@ export function OrderPreviewCard({
             type="button"
             disabled={disabled}
             onClick={onConfirm}
-            className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
+            className="group relative flex flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-xl bg-gradient-to-r from-emerald-500 via-teal-500 to-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:brightness-105 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <Sparkles className="h-3.5 w-3.5" />
-            Confirm &amp; Place · ₹{preview.total_amount}
+            <span className="pointer-events-none absolute inset-0 shimmer-overlay animate-shimmer opacity-55" />
+            <Sparkles className="relative h-3.5 w-3.5 transition-transform group-hover:rotate-12" />
+            <span className="relative">Confirm &amp; Place · ₹{preview.total_amount}</span>
           </button>
           <button
             type="button"
@@ -265,16 +268,26 @@ export function LiveOrderTrackingCard({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2.5">
           <span
-            className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
               isCancelled
                 ? "bg-chili/15 text-chili"
                 : isDelivered
                   ? "bg-cardamom/15 text-cardamom"
-                  : "bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-sm"
+                  : "bg-gradient-to-br from-orange-500 to-rose-500 text-white shadow-glow"
             }`}
           >
             {!isCancelled && !isDelivered && (
               <span className="absolute inset-0 animate-ripple-out rounded-xl border border-saffron/60" />
+            )}
+            {/* Playful rising steam wisps while the chef is cooking */}
+            {isCooking && (
+              <>
+                <span className="pointer-events-none absolute -top-1 left-2 h-2 w-2 rounded-full bg-orange-300/80 blur-[1px] animate-steam-wisp" />
+                <span
+                  className="pointer-events-none absolute -top-1 right-2 h-1.5 w-1.5 rounded-full bg-amber-200/90 blur-[1px] animate-steam-wisp"
+                  style={{ animationDelay: "0.7s" }}
+                />
+              </>
             )}
             {isCancelled ? (
               <XCircle className="h-4 w-4" />
@@ -314,25 +327,38 @@ export function LiveOrderTrackingCard({
       </div>
 
       {!isCancelled && (
-        <div className="mt-3.5">
-          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+        <div className="mt-4">
+          <div className="relative h-2.5 w-full rounded-full bg-muted">
             <div
-              className={`h-full rounded-full transition-all duration-700 ease-out ${
+              className={`relative h-full overflow-hidden rounded-full transition-all duration-700 ease-out ${
                 isDelivered
                   ? "bg-gradient-to-r from-emerald-500 to-teal-400"
                   : "bg-gradient-to-r from-orange-500 via-amber-400 to-rose-500"
               }`}
               style={{ width: `${progressPct}%` }}
-            />
+            >
+              {!isDelivered && (
+                <span className="pointer-events-none absolute inset-0 shimmer-overlay animate-shimmer opacity-70" />
+              )}
+            </div>
+            {/* Glowing courier beacon gliding along progress route */}
+            {!isDelivered && (
+              <span
+                className="pointer-events-none absolute top-1/2 flex h-4 w-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-surface shadow-md ring-2 ring-saffron transition-all duration-700 ease-out"
+                style={{ left: `${Math.min(98, Math.max(6, progressPct))}%` }}
+              >
+                <span className="h-1.5 w-1.5 animate-ping rounded-full bg-saffron" />
+              </span>
+            )}
           </div>
-          <div className="mt-2 grid grid-cols-5 gap-1">
+          <div className="mt-2.5 grid grid-cols-5 gap-1">
             {LIFECYCLE_STEPS.map((step, idx) => {
               const done = idx <= currentIdx;
               const current = idx === currentIdx;
               return (
                 <div
                   key={step.key}
-                  className={`text-center text-[10px] leading-tight transition-colors ${
+                  className={`flex flex-col items-center gap-0.5 text-center text-[10px] leading-tight transition-colors ${
                     current
                       ? "font-bold text-saffron"
                       : done
@@ -340,7 +366,16 @@ export function LiveOrderTrackingCard({
                         : "text-ink-muted/65"
                   }`}
                 >
-                  {step.label}
+                  <span
+                    className={`h-1.5 w-1.5 rounded-full transition-transform ${
+                      current
+                        ? "scale-125 bg-saffron"
+                        : done
+                          ? "bg-cardamom"
+                          : "bg-line-strong"
+                    }`}
+                  />
+                  <span>{step.label}</span>
                 </div>
               );
             })}

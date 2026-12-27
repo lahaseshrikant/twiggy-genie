@@ -222,3 +222,71 @@ body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+/* Tactile editorial paper grain via inline SVG feTurbulence */
+.atelier-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.85'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-size: 190px 190px;
+}
+
+/* Ultra-thin breathing aurora ribbon at top of viewport */
+.aurora-hairline {
+  background: linear-gradient(
+    90deg,
+    #f97316,
+    #f43f5e,
+    #fbbf24,
+    #10b981,
+    #f97316
+  );
+  background-size: 300% 100%;
+}
+
+/* Shimmer sweep on primary progress tracks and CTAs */
+.shimmer-overlay {
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.38) 50%,
+    transparent 80%
+  );
+  background-size: 200% 100%;
+}
+
+/* Artisanal perforated tasting-ticket notches on preview & group basket cards */
+.ticket-notches {
+  position: relative;
+}
+.ticket-notches::before,
+.ticket-notches::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: rgb(var(--bg-canvas));
+  border: 1px solid rgb(var(--border-line));
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 2;
+}
+.ticket-notches::before {
+  left: -8px;
+}
+.ticket-notches::after {
+  right: -8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-drift-slow,
+  .animate-drift-reverse,
+  .animate-spin-ultra-slow,
+  .animate-spin-ultra-slow-reverse,
+  .animate-aurora-flow,
+  .animate-orbit-float,
+  .animate-steam-wisp {
+    animation: none !important;
+  }
+}

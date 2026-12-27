@@ -73,6 +73,36 @@ const config: Config = {
           "0%": { backgroundPosition: "-200% 0" },
           "100%": { backgroundPosition: "200% 0" },
         },
+        "drift-slow": {
+          "0%, 100%": { transform: "translate3d(0, 0, 0) scale(1)" },
+          "50%": { transform: "translate3d(26px, -20px, 0) scale(1.06)" },
+        },
+        "drift-reverse": {
+          "0%, 100%": { transform: "translate3d(0, 0, 0) scale(1)" },
+          "50%": { transform: "translate3d(-24px, 18px, 0) scale(1.05)" },
+        },
+        "spin-ultra-slow": {
+          "0%": { transform: "rotate(0deg)" },
+          "100%": { transform: "rotate(360deg)" },
+        },
+        "pop-bump": {
+          "0%": { transform: "scale(1)" },
+          "40%": { transform: "scale(1.16)" },
+          "100%": { transform: "scale(1)" },
+        },
+        "aurora-flow": {
+          "0%, 100%": { backgroundPosition: "0% 50%" },
+          "50%": { backgroundPosition: "100% 50%" },
+        },
+        "steam-wisp": {
+          "0%": { transform: "translateY(4px) scale(0.8)", opacity: "0" },
+          "45%": { opacity: "0.75" },
+          "100%": { transform: "translateY(-14px) scale(1.15)", opacity: "0" },
+        },
+        "orbit-float": {
+          "0%, 100%": { transform: "translateY(0px) rotate(-1deg)" },
+          "50%": { transform: "translateY(-5px) rotate(1deg)" },
+        },
       },
       animation: {
         "fade-up": "fade-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both",
@@ -84,6 +114,14 @@ const config: Config = {
         "eq-3": "eq-bar 0.65s ease-in-out 0.3s infinite",
         "ripple-out": "ripple-out 1.6s cubic-bezier(0.16, 1, 0.3, 1) infinite",
         shimmer: "shimmer 2.4s linear infinite",
+        "drift-slow": "drift-slow 16s ease-in-out infinite",
+        "drift-reverse": "drift-reverse 19s ease-in-out infinite",
+        "spin-ultra-slow": "spin-ultra-slow 90s linear infinite",
+        "spin-ultra-slow-reverse": "spin-ultra-slow 110s linear infinite reverse",
+        "pop-bump": "pop-bump 0.38s cubic-bezier(0.22, 1, 0.36, 1)",
+        "aurora-flow": "aurora-flow 7s ease-in-out infinite",
+        "steam-wisp": "steam-wisp 2.2s ease-out infinite",
+        "orbit-float": "orbit-float 5.2s ease-in-out infinite",
       },
     },
   },
