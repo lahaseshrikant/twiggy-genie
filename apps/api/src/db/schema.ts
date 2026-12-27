@@ -103,7 +103,7 @@ export const confirmations = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     cartHash: text("cart_hash").notNull(),
     totalAmount: integer("total_amount").notNull(),
-    stage: text("stage").notNull(), // HIGH_VALUE_CHALLENGE | READY
+    stage: text("stage").notNull(), // BUDGET_CHALLENGE | HIGH_VALUE_CHALLENGE | READY
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     consumedAt: timestamp("consumed_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

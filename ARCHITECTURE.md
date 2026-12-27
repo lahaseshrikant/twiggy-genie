@@ -181,8 +181,14 @@ erDiagram
 ### 3.3 Deterministic Delivery ETA & Order Lifecycle Simulator
 
 - **Delivery ETA Calculation:** Restaurant search, menu views, and active carts compute travel distance from `(user.lat, user.lng)` to `(restaurant.lat, restaurant.lng)` via the Haversine formula:
-  $$\text{travel\_minutes} = \max\left(5,\ \left\lceil \frac{\text{haversine\_km}}{24\text{ km/h}} \times 60 \right\rceil\right)$$
-  $$\text{dish\_eta} = \text{dish.prep\_minutes} + \text{travel\_minutes}, \quad \text{cart\_eta} = \max_{i \in \text{cart}}(\text{prep\_minutes}_i) + \text{travel\_minutes}$$
+
+  ```math
+  \text{travel\_minutes} = \max\left(5,\ \left\lceil \frac{\text{haversine\_km}}{24\text{ km/h}} \times 60 \right\rceil\right)
+  ```
+
+  ```math
+  \text{dish\_eta} = \text{dish.prep\_minutes} + \text{travel\_minutes}, \quad \text{cart\_eta} = \max_{i \in \text{cart}}(\text{prep\_minutes}_i) + \text{travel\_minutes}
+  ```
 - **Restart-Proof Order Lifecycle (`G3`):** Cloud containers on free tiers can restart between requests, making in-memory `setTimeout` chains fragile. Instead, `computeSimulatedOrderStatus(currentStatus, placedAt, now)` derives deterministic progression from `orders.placed_at` (`PLACED` at `0s` → `ACCEPTED` at `8s` → `PREPARING` at `18s` → `OUT_FOR_DELIVERY` at `32s` → `DELIVERED` at `48s`), persisting state transitions whenever `track_order` or the 4-second SSE stream (`GET /api/orders/:id/events`) polls the order. `cancel_order` permits cancellation during `PLACED`, `ACCEPTED`, or `PREPARING` and rejects cancellation once an order reaches `OUT_FOR_DELIVERY` or `DELIVERED`.
 
 ---

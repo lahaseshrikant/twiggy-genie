@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import bcrypt from "bcryptjs";
+import { sql } from "drizzle-orm";
 import { db, pool } from "./client.js";
 import { dishes, restaurants, orders, users } from "./schema.js";
 import { normalizeAllergens, sanitizeCatalogueText } from "@twiggy/shared";
@@ -61,16 +62,16 @@ async function seed() {
     .onConflictDoUpdate({
       target: restaurants.id,
       set: {
-        name: restaurants.name,
-        city: restaurants.city,
-        cuisine: restaurants.cuisine,
-        description: restaurants.description,
-        lat: restaurants.lat,
-        lng: restaurants.lng,
-        rating: restaurants.rating,
-        openHours: restaurants.openHours,
-        isOpen: restaurants.isOpen,
-        priceBand: restaurants.priceBand,
+        name: sql`excluded.name`,
+        city: sql`excluded.city`,
+        cuisine: sql`excluded.cuisine`,
+        description: sql`excluded.description`,
+        lat: sql`excluded.lat`,
+        lng: sql`excluded.lng`,
+        rating: sql`excluded.rating`,
+        openHours: sql`excluded.open_hours`,
+        isOpen: sql`excluded.is_open`,
+        priceBand: sql`excluded.price_band`,
       },
     });
 
@@ -95,14 +96,15 @@ async function seed() {
       .onConflictDoUpdate({
         target: dishes.id,
         set: {
-          name: dishes.name,
-          vegType: dishes.vegType,
-          jainFriendly: dishes.jainFriendly,
-          spiceLevel: dishes.spiceLevel,
-          allergens: dishes.allergens,
-          price: dishes.price,
-          prepMinutes: dishes.prepMinutes,
-          rating: dishes.rating,
+          restaurantId: sql`excluded.restaurant_id`,
+          name: sql`excluded.name`,
+          vegType: sql`excluded.veg_type`,
+          jainFriendly: sql`excluded.jain_friendly`,
+          spiceLevel: sql`excluded.spice_level`,
+          allergens: sql`excluded.allergens`,
+          price: sql`excluded.price`,
+          prepMinutes: sql`excluded.prep_minutes`,
+          rating: sql`excluded.rating`,
         },
       });
     console.log(`Seeded dishes ${i + 1}..${Math.min(i + BATCH_SIZE, rawDishes.length)}`);

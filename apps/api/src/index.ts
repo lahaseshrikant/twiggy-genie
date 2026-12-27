@@ -70,7 +70,48 @@ declare global {
   }
 }
 
+function parseOptionalBudget(raw: unknown): number | null {
+  if (raw === undefined || raw === null || raw === "") return null;
+  const num = Number(raw);
+  if (!Number.isFinite(num) || num < 0) {
+    throw new Error("Budget must be a finite non-negative number");
+  }
+  return Math.round(num);
+}
+
+async function resolveUserByToken(token: string): Promise<UserRecord | null> {
+  const [user] = await db
+    .select()
+    .from(users)
+    .where(eq(users.apiToken, token));
+  return user ?? null;
+}
+
 async function requireBearerUser(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  const header = req.headers.authorization || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+
+  if (!token) {
+    res.status(401).json({ error: "Missing Authorization: Bearer <token>" });
+    return;
+  }
+
+  const user = await resolveUserByToken(token);
+  if (!user) {
+    res.status(401).json({ error: "Invalid or expired Bearer token" });
+    return;
+  }
+
+  req.user = user;
+  next();
+}
+
+// EventSource cannot attach custom Authorization headers, so SSE allows ?token= exclusively here.
+async function requireSseBearerOrQueryUser(
   req: Request,
   res: Response,
   next: NextFunction
@@ -78,18 +119,14 @@ async function requireBearerUser(
   const header = req.headers.authorization || "";
   const token = header.startsWith("Bearer ")
     ? header.slice(7).trim()
-    : (req.query.token as string | undefined)?.trim();
+    : (req.query.token as string | undefined)?.trim() || "";
 
   if (!token) {
     res.status(401).json({ error: "Missing Authorization: Bearer <token>" });
     return;
   }
 
-  const [user] = await db
-    .select()
-    .from(users)
-    .where(eq(users.apiToken, token));
-
+  const user = await resolveUserByToken(token);
   if (!user) {
     res.status(401).json({ error: "Invalid or expired Bearer token" });
     return;
@@ -154,17 +191,7 @@ app.post("/api/auth/signup", async (req, res) => {
       res.status(400).json({ error: "Password must be at least 6 characters" });
       return;
     }
-    const parsedBudget =
-      budget === undefined || budget === null || budget === ""
-        ? null
-        : Number(budget);
-    if (
-      parsedBudget !== null &&
-      (!Number.isFinite(parsedBudget) || parsedBudget < 0)
-    ) {
-      res.status(400).json({ error: "Budget must be a non-negative number" });
-      return;
-    }
+    const parsedBudget = parseOptionalBudget(budget);
     const existing = await db
       .select()
       .from(users)
@@ -192,7 +219,7 @@ app.post("/api/auth/signup", async (req, res) => {
         lng: cityDefaults.lng,
         diet: normalizeDiet(diet || "veg"),
         allergens: normalizeAllergens(Array.isArray(allergens) ? allergens : []),
-        budget: parsedBudget !== null ? Math.round(parsedBudget) : null,
+        budget: parsedBudget,
         apiToken: token,
         isEval: false,
       })
@@ -226,16 +253,7 @@ app.post("/api/auth/login", async (req, res) => {
   }
   res.json({
     token: user.apiToken,
-    user: {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      city: user.city,
-      address: user.address,
-      diet: user.diet,
-      allergens: user.allergens,
-      budget: user.budget,
-    },
+    user: toPublicUser(user),
   });
 });
 
@@ -243,16 +261,7 @@ app.get("/api/profile", requireBearerUser, async (req, res) => {
   const u = req.user!;
   const memory = await getUserPreferenceMemory(u.id);
   res.json({
-    user: {
-      id: u.id,
-      email: u.email,
-      name: u.name,
-      city: u.city,
-      address: u.address,
-      diet: u.diet,
-      allergens: u.allergens,
-      budget: u.budget,
-    },
+    user: toPublicUser(u),
     preference_memory: memory,
   });
 });
@@ -261,30 +270,32 @@ app.patch("/api/profile", requireBearerUser, async (req, res) => {
   try {
     const u = req.user!;
     const { city, address, diet, allergens, budget, name } = req.body ?? {};
-    const cityDefaults = city ? resolveCityDefaults(city) : null;
+    const cityDefaults = city ? resolveCityDefaults(String(city)) : null;
+
+    if (allergens !== undefined && !Array.isArray(allergens)) {
+      res.status(400).json({ error: "allergens must be an array of strings" });
+      return;
+    }
+    const parsedBudget =
+      budget === undefined ? u.budget : parseOptionalBudget(budget);
 
     const [updated] = await db
       .update(users)
       .set({
-        name: name !== undefined ? String(name) : u.name,
+        name: name !== undefined ? String(name).trim() || u.name : u.name,
         city: cityDefaults ? cityDefaults.city : u.city,
         address:
           address !== undefined
-            ? String(address)
+            ? String(address).trim() || u.address
             : cityDefaults
               ? cityDefaults.address
               : u.address,
         lat: cityDefaults ? cityDefaults.lat : u.lat,
         lng: cityDefaults ? cityDefaults.lng : u.lng,
-        diet: diet !== undefined ? normalizeDiet(diet) : u.diet,
+        diet: diet !== undefined ? normalizeDiet(String(diet)) : u.diet,
         allergens:
           allergens !== undefined ? normalizeAllergens(allergens) : u.allergens,
-        budget:
-          budget === null
-            ? null
-            : budget !== undefined
-              ? Number(budget)
-              : u.budget,
+        budget: parsedBudget,
       })
       .where(eq(users.id, u.id))
       .returning();
@@ -362,7 +373,7 @@ app.get("/api/orders", requireBearerUser, async (req, res) => {
 });
 
 // G3: Live Order Tracking SSE Stream
-app.get("/api/orders/:id/events", requireBearerUser, async (req, res) => {
+app.get("/api/orders/:id/events", requireSseBearerOrQueryUser, async (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
@@ -497,11 +508,51 @@ app.post("/api/group/:code/items", async (req, res) => {
       res.status(404).json({ error: "Group order host not found" });
       return;
     }
+
+    const mode: "add" | "set" = req.body?.mode === "set" ? "set" : "add";
+    const qty = Number(req.body?.quantity ?? 1);
+    if (!Number.isFinite(qty) || !Number.isInteger(qty)) {
+      res.status(400).json({ error: "Quantity must be a whole integer." });
+      return;
+    }
+    if (mode === "add" && qty < 1) {
+      res.status(400).json({
+        error: "Use mode='set' with quantity=0 to remove a dish you added.",
+      });
+      return;
+    }
+    if (mode === "set" && qty < 0) {
+      res.status(400).json({ error: "Quantity cannot be negative." });
+      return;
+    }
+
+    const friendName =
+      String(req.body?.friend_name || "Friend").trim().slice(0, 30) || "Friend";
+    const requestedDishId = String(req.body?.dish_id || "").trim().toUpperCase();
+
+    // Prevent unauthenticated friends from modifying or removing another diner's or host's dishes
+    if (mode === "set" || qty === 0) {
+      const snapshot = await viewCartForUser(host);
+      const existing = snapshot.items.find(
+        (i) => i.dish_id.toUpperCase() === requestedDishId
+      );
+      if (!existing) {
+        res.status(404).json({ error: "Dish is not in this group cart." });
+        return;
+      }
+      if (existing.added_by.toLowerCase() !== friendName.toLowerCase()) {
+        res.status(403).json({
+          error: `Only ${existing.added_by} can edit or remove ${existing.name}.`,
+        });
+        return;
+      }
+    }
+
     const updated = await mutateCartForUser(host, {
-      dish_id: req.body.dish_id,
-      quantity: Number(req.body.quantity ?? 1),
-      mode: req.body.mode ?? "add",
-      added_by: String(req.body.friend_name || "Friend").slice(0, 30),
+      dish_id: req.body?.dish_id,
+      quantity: qty,
+      mode,
+      added_by: friendName,
     });
     res.json(updated);
   } catch (err) {

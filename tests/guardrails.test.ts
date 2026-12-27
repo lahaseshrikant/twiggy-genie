@@ -5,6 +5,7 @@ import {
   checkDietCompatibility,
   computeSimulatedOrderStatus,
   computeTravelMinutes,
+  estimateLlmCostUsd,
   findAllergenConflicts,
   haversineKm,
   normalizeAllergens,
@@ -92,13 +93,26 @@ describe("Twiggy Genie Deterministic Guardrails", () => {
     }
   });
 
-  it("scrubs leaked internal state annotations and confirmation tokens from assistant replies", () => {
+  it("scrubs leaked internal state annotations and confirmation tokens (including partial mid-stream prefixes) from assistant replies", () => {
     const leaky =
       "Your order is ready (confirmation_id: cnf_98ab12cd34ef567890). Total ₹340.\n[Prior Turn MCP State: preview_order -> status=READY, confirmation_id=cnf_98ab12cd34ef567890]";
     const cleaned = scrubInternalReplyArtifacts(leaky);
     expect(cleaned).not.toContain("cnf_98ab12cd34ef567890");
     expect(cleaned).not.toContain("Prior Turn MCP State");
     expect(cleaned).toContain("Total ₹340");
+
+    const partial =
+      "Order ready (cnf_98a\n[Prior Turn MCP State: preview_order";
+    expect(scrubInternalReplyArtifacts(partial)).toBe("Order ready");
+  });
+
+  it("estimates per-model LLM token cost across Gemini and Groq tiers", () => {
+    const lite = estimateLlmCostUsd("gemini:gemini-flash-lite-latest", 1_000_000, 1_000_000);
+    const groqBig = estimateLlmCostUsd("groq:openai/gpt-oss-120b", 1_000_000, 1_000_000);
+    const groqSmall = estimateLlmCostUsd("groq:openai/gpt-oss-20b", 1_000_000, 1_000_000);
+    expect(lite).toBeCloseTo(0.5, 5);
+    expect(groqBig).toBeCloseTo(1.38, 5);
+    expect(groqSmall).toBeCloseTo(0.375, 5);
   });
 
   it("matches singular and plural search tokens cleanly", () => {

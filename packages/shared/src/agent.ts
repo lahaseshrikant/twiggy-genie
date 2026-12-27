@@ -1,6 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { scrubInternalReplyArtifacts } from "./index.js";
+import { estimateLlmCostUsd, scrubInternalReplyArtifacts } from "./index.js";
 
 export interface ToolCallTrace {
   id: string;
@@ -742,9 +742,11 @@ export async function runGenieTurn(
               .trim();
             const textReply = scrubInternalReplyArtifacts(rawReply);
 
-            const estimatedCostUsd =
-              (promptTokens / 1_000_000) * 0.15 +
-              (completionTokens / 1_000_000) * 0.6;
+            const estimatedCostUsd = estimateLlmCostUsd(
+              modelUsed,
+              promptTokens,
+              completionTokens
+            );
 
             return {
               reply:
@@ -754,7 +756,7 @@ export async function runGenieTurn(
               modelUsed,
               promptTokens,
               completionTokens,
-              estimatedCostUsd: Number(estimatedCostUsd.toFixed(6)),
+              estimatedCostUsd,
               latencyMs: Date.now() - startedAt,
               streamedText: didStreamText,
             };
@@ -903,9 +905,11 @@ export async function runGenieTurn(
                 .replace(/<think>[\s\S]*?<\/think>/g, "")
                 .trim()
             );
-            const estimatedCostUsd =
-              (promptTokens / 1_000_000) * 0.59 +
-              (completionTokens / 1_000_000) * 0.79;
+            const estimatedCostUsd = estimateLlmCostUsd(
+              modelUsed,
+              promptTokens,
+              completionTokens
+            );
             return {
               reply:
                 cleanReply ||
@@ -914,7 +918,7 @@ export async function runGenieTurn(
               modelUsed,
               promptTokens,
               completionTokens,
-              estimatedCostUsd: Number(estimatedCostUsd.toFixed(6)),
+              estimatedCostUsd,
               latencyMs: Date.now() - startedAt,
               streamedText: didStreamText,
             };

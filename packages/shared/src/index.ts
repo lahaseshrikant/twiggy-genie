@@ -228,17 +228,53 @@ export function sanitizeCatalogueText(rawText: string): {
 export function scrubInternalReplyArtifacts(rawText: string): string {
   if (!rawText) return "";
   return rawText
-    // Remove echoed internal state annotations
+    // Remove echoed internal state annotations (including incomplete trailing ones while streaming)
     .replace(/\[Prior Turn MCP State:[\s\S]*?\]/gi, "")
+    .replace(/\[Prior Turn MCP State:[\s\S]*$/gi, "")
     .replace(/\[INTERNAL:[\s\S]*?\]/gi, "")
-    // Remove raw confirmation/challenge token strings leaked in prose
-    .replace(/\(\s*(?:confirmation[_\s]?id\s*[:=]\s*)?`?(?:cnf|hvc|bdc)_[a-z0-9]+`?\s*\)/gi, "")
-    .replace(/\b(?:confirmation[_\s]?id\s*[:=]\s*)?`?(?:cnf|hvc|bdc)_[a-z0-9]{6,}`?\b/gi, "")
+    .replace(/\[INTERNAL:[\s\S]*$/gi, "")
+    // Remove raw confirmation/challenge token strings leaked in prose (including partial prefixes mid-stream)
+    .replace(/\(\s*(?:confirmation[_\s]?id\s*[:=]\s*)?`?(?:cnf|hvc|bdc)_[a-z0-9]*`?\s*\)?/gi, "")
+    .replace(/\b(?:confirmation[_\s]?id\s*[:=]\s*)?`?(?:cnf|hvc|bdc)_[a-z0-9]*`?\b/gi, "")
     // Remove stray empty punctuation left behind by scrubbing
     .replace(/[ \t]+\n/g, "\n")
     .replace(/[ \t]{2,}/g, " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+}
+
+export function estimateLlmCostUsd(
+  modelKey: string,
+  promptTokens: number,
+  completionTokens: number
+): number {
+  const key = modelKey.toLowerCase();
+  let inputPerMillion = 0.15;
+  let outputPerMillion = 0.6;
+
+  if (key.startsWith("groq:")) {
+    if (key.includes("120b") || key.includes("70b")) {
+      inputPerMillion = 0.59;
+      outputPerMillion = 0.79;
+    } else if (key.includes("27b") || key.includes("32b")) {
+      inputPerMillion = 0.29;
+      outputPerMillion = 0.59;
+    } else {
+      inputPerMillion = 0.075;
+      outputPerMillion = 0.3;
+    }
+  } else if (key.includes("flash-lite")) {
+    inputPerMillion = 0.1;
+    outputPerMillion = 0.4;
+  } else if (key.includes("flash")) {
+    inputPerMillion = 0.3;
+    outputPerMillion = 2.5;
+  }
+
+  const usd =
+    (Math.max(0, promptTokens) / 1_000_000) * inputPerMillion +
+    (Math.max(0, completionTokens) / 1_000_000) * outputPerMillion;
+  return Number(usd.toFixed(6));
 }
 
 export function singularizeToken(token: string): string {

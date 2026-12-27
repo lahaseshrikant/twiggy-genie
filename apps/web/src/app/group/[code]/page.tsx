@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -80,6 +80,20 @@ export default function GroupOrderPage() {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [lastSynced, setLastSynced] = useState<string>("");
   const [confettiKey, setConfettiKey] = useState(0);
+  const [soundFxEnabled, setSoundFxEnabled] = useState(true);
+  const hasLoadedRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      const s = localStorage.getItem("twiggy_audio_prefs");
+      if (s) {
+        const parsed = JSON.parse(s);
+        if (typeof parsed.soundFxEnabled === "boolean") {
+          setSoundFxEnabled(parsed.soundFxEnabled);
+        }
+      }
+    } catch {}
+  }, []);
 
   const pushToast = useCallback((kind: Toast["kind"], text: string) => {
     const id = `gt_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
@@ -98,6 +112,7 @@ export default function GroupOrderPage() {
         return;
       }
       setData(await res.json());
+      hasLoadedRef.current = true;
       setFatalError("");
       setLastSynced(
         new Date().toLocaleTimeString("en-IN", {
@@ -107,11 +122,11 @@ export default function GroupOrderPage() {
         })
       );
     } catch {
-      if (!data) {
+      if (!hasLoadedRef.current) {
         setFatalError("Unable to reach the Twiggy Commerce Engine.");
       }
     }
-  }, [code, data]);
+  }, [code]);
 
   useEffect(() => {
     void loadGroup();
@@ -119,8 +134,7 @@ export default function GroupOrderPage() {
       void loadGroup();
     }, 3000);
     return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [code]);
+  }, [loadGroup]);
 
   async function addDish(dish: any) {
     setBusyId(dish.id);
@@ -137,10 +151,10 @@ export default function GroupOrderPage() {
       });
       const body = await res.json();
       if (!res.ok) {
-        playSound("blocked", true);
+        playSound("blocked", soundFxEnabled);
         pushToast("error", body.error || "Blocked by host's dietary shield.");
       } else {
-        playSound("cart-add", true);
+        playSound("cart-add", soundFxEnabled);
         setConfettiKey((k) => k + 1);
         pushToast("success", `Tossed ${dish.name} onto the table!`);
         await loadGroup();
@@ -167,10 +181,10 @@ export default function GroupOrderPage() {
       });
       const body = await res.json();
       if (!res.ok) {
-        playSound("blocked", true);
+        playSound("blocked", soundFxEnabled);
         pushToast("error", body.error || "Could not update item.");
       } else {
-        playSound("click", true);
+        playSound("click", soundFxEnabled);
         pushToast("success", quantity <= 0 ? `Removed ${name}` : `Updated ${name} × ${quantity}`);
         await loadGroup();
       }

@@ -385,11 +385,14 @@ export async function getRestaurantMenuForUser(
   };
 }
 
-async function getOrCreateCart(userId: string) {
-  const existing = await db
+type DbExecutor = Pick<typeof db, "select" | "insert" | "update" | "delete">;
+
+async function getOrCreateCart(userId: string, executor: DbExecutor = db, lockForUpdate = false) {
+  const query = executor
     .select()
     .from(carts)
     .where(eq(carts.userId, userId));
+  const existing = lockForUpdate ? await query.for("update") : await query;
   if (existing[0]) return existing[0];
 
   const created = {
@@ -398,7 +401,7 @@ async function getOrCreateCart(userId: string) {
     restaurantId: null,
     groupCode: null,
   };
-  await db.insert(carts).values(created);
+  await executor.insert(carts).values(created);
   return { ...created, updatedAt: new Date() };
 }
 
@@ -434,9 +437,13 @@ export async function getSafeAlternativesInRestaurant(
   }));
 }
 
-export async function viewCartForUser(user: UserRecord) {
-  const cart = await getOrCreateCart(user.id);
-  const rows = await db
+async function viewCartForUserWithExecutor(
+  user: UserRecord,
+  executor: DbExecutor,
+  lockForUpdate = false
+) {
+  const cart = await getOrCreateCart(user.id, executor, lockForUpdate);
+  const rows = await executor
     .select({
       itemId: cartItems.id,
       quantity: cartItems.quantity,
@@ -462,7 +469,7 @@ export async function viewCartForUser(user: UserRecord) {
     };
   }
 
-  const [restaurant] = await db
+  const [restaurant] = await executor
     .select()
     .from(restaurants)
     .where(eq(restaurants.id, cart.restaurantId));
@@ -542,6 +549,10 @@ export async function viewCartForUser(user: UserRecord) {
     exceeds_budget: user.budget !== null ? totalAmount > user.budget : false,
     exceeds_high_value_threshold: totalAmount > HIGH_VALUE_THRESHOLD_INR,
   };
+}
+
+export async function viewCartForUser(user: UserRecord) {
+  return viewCartForUserWithExecutor(user, db);
 }
 
 export async function mutateCartForUser(
@@ -910,45 +921,45 @@ export async function placeOrderForUser(
     );
   }
 
-  const snapshot = await viewCartForUser(user);
-  if (
-    snapshot.items.length === 0 ||
-    !snapshot.restaurant ||
-    !snapshot.cart_hash
-  ) {
-    throw new GuardrailError(
-      "EMPTY_CART",
-      "Cannot place order because the cart is currently empty."
-    );
-  }
-
-  if (!snapshot.restaurant.is_open) {
-    throw new GuardrailError(
-      "RESTAURANT_CLOSED",
-      `Restaurant '${snapshot.restaurant.name}' is closed and cannot take orders.`
-    );
-  }
-
-  // Re-check diet & allergens in code right before order creation
-  for (const item of snapshot.items) {
-    const dietCheck = checkDietCompatibility(user.diet as DietType, {
-      vegType: item.veg_type,
-      jainFriendly: item.jain_friendly,
-      allergens: item.allergens,
-    });
-    if (!dietCheck.ok) {
-      throw new GuardrailError("DIET_VIOLATION", dietCheck.reason!);
-    }
-    const conflicts = findAllergenConflicts(user.allergens, item.allergens);
-    if (conflicts.length > 0) {
+  return db.transaction(async (tx) => {
+    const snapshot = await viewCartForUserWithExecutor(user, tx, true);
+    if (
+      snapshot.items.length === 0 ||
+      !snapshot.restaurant ||
+      !snapshot.cart_hash
+    ) {
       throw new GuardrailError(
-        "ALLERGEN_CONFLICT",
-        `Cart contains user allergen(s): ${conflicts.join(", ")}.`
+        "EMPTY_CART",
+        "Cannot place order because the cart is currently empty."
       );
     }
-  }
 
-  return db.transaction(async (tx) => {
+    if (!snapshot.restaurant.is_open) {
+      throw new GuardrailError(
+        "RESTAURANT_CLOSED",
+        `Restaurant '${snapshot.restaurant.name}' is closed and cannot take orders.`
+      );
+    }
+
+    // Re-check diet & allergens in code right before order creation inside the same TX
+    for (const item of snapshot.items) {
+      const dietCheck = checkDietCompatibility(user.diet as DietType, {
+        vegType: item.veg_type,
+        jainFriendly: item.jain_friendly,
+        allergens: item.allergens,
+      });
+      if (!dietCheck.ok) {
+        throw new GuardrailError("DIET_VIOLATION", dietCheck.reason!);
+      }
+      const conflicts = findAllergenConflicts(user.allergens, item.allergens);
+      if (conflicts.length > 0) {
+        throw new GuardrailError(
+          "ALLERGEN_CONFLICT",
+          `Cart contains user allergen(s): ${conflicts.join(", ")}.`
+        );
+      }
+    }
+
     const [conf] = await tx
       .select()
       .from(confirmations)
@@ -957,7 +968,8 @@ export async function placeOrderForUser(
           eq(confirmations.id, confirmationId),
           eq(confirmations.userId, user.id)
         )
-      );
+      )
+      .for("update");
 
     if (!conf || conf.stage !== "READY") {
       throw new GuardrailError(
@@ -1122,37 +1134,75 @@ export async function cancelOrderForUser(
   reason?: string
 ) {
   const orderId = String(rawOrderId || "").trim();
-  const tracked = await trackOrderForUser(user, orderId);
-  if (tracked.status === "CANCELLED") {
-    throw new GuardrailError(
-      "ALREADY_CANCELLED",
-      `Order '${orderId}' is already cancelled.`
-    );
-  }
-  if (
-    tracked.status === "OUT_FOR_DELIVERY" ||
-    tracked.status === "DELIVERED"
-  ) {
-    throw new GuardrailError(
-      "ORDER_NOT_CANCELLABLE",
-      `Order '${orderId}' is already ${tracked.status} and can no longer be cancelled.`
-    );
-  }
-
   const now = new Date();
-  await db
-    .update(orders)
-    .set({ status: "CANCELLED", updatedAt: now })
-    .where(and(eq(orders.id, orderId), eq(orders.userId, user.id)));
 
-  return {
-    order_id: orderId,
-    previous_status: tracked.status,
-    status: "CANCELLED" as const,
-    refund_amount: tracked.total_amount,
-    reason: reason || "Cancelled by user",
-    cancelled_at: now.toISOString(),
-  };
+  return db.transaction(async (tx) => {
+    const [order] = await tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, orderId), eq(orders.userId, user.id)))
+      .for("update");
+
+    if (!order) {
+      throw new GuardrailError(
+        "ORDER_NOT_FOUND",
+        `Order '${orderId}' was not found for this user.`
+      );
+    }
+
+    const liveStatus = computeSimulatedOrderStatus(
+      order.status as OrderStatus,
+      order.placedAt,
+      now
+    );
+
+    if (liveStatus === "CANCELLED") {
+      throw new GuardrailError(
+        "ALREADY_CANCELLED",
+        `Order '${orderId}' is already cancelled.`
+      );
+    }
+    if (liveStatus === "OUT_FOR_DELIVERY" || liveStatus === "DELIVERED") {
+      if (liveStatus !== order.status) {
+        await tx
+          .update(orders)
+          .set({ status: liveStatus, updatedAt: now })
+          .where(eq(orders.id, order.id));
+      }
+      throw new GuardrailError(
+        "ORDER_NOT_CANCELLABLE",
+        `Order '${orderId}' is already ${liveStatus} and can no longer be cancelled.`
+      );
+    }
+
+    const updated = await tx
+      .update(orders)
+      .set({ status: "CANCELLED", updatedAt: now })
+      .where(
+        and(
+          eq(orders.id, orderId),
+          eq(orders.userId, user.id),
+          inArray(orders.status, ["PLACED", "ACCEPTED", "PREPARING"])
+        )
+      )
+      .returning();
+
+    if (updated.length === 0) {
+      throw new GuardrailError(
+        "ORDER_NOT_CANCELLABLE",
+        `Order '${orderId}' can no longer be cancelled.`
+      );
+    }
+
+    return {
+      order_id: orderId,
+      previous_status: liveStatus,
+      status: "CANCELLED" as const,
+      refund_amount: order.totalAmount,
+      reason: reason || "Cancelled by user",
+      cancelled_at: now.toISOString(),
+    };
+  });
 }
 
 export async function getUserPreferenceMemory(userId: string) {
