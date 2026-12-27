@@ -38,18 +38,18 @@ export function OrderPreviewCard({
 }: OrderPreviewCardProps) {
   const items: any[] = Array.isArray(preview?.items) ? preview.items : [];
   return (
-    <div className="animate-fade-up mt-3 overflow-hidden rounded-2xl border border-cardamom/35 bg-gradient-to-br from-cardamom-soft/65 via-surface to-surface p-4 text-xs shadow-warm">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 receipt-divider">
+    <div className="animate-fade-up mt-3 w-full max-w-lg overflow-hidden rounded-2xl border border-cardamom/35 bg-gradient-to-br from-cardamom-soft/65 via-surface to-surface p-3.5 text-xs shadow-warm">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 receipt-divider">
         <div>
-          <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cardamom">
+          <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-cardamom">
             <ShieldCheck className="h-3.5 w-3.5" />
             All Safety Checks Cleared
           </div>
-          <div className="mt-1 font-display text-base font-extrabold text-ink">
+          <div className="mt-0.5 font-display text-sm font-extrabold text-ink sm:text-[15px]">
             {preview.restaurant?.name || "Selected Kitchen"}
           </div>
         </div>
-        <div className="flex items-center gap-1 rounded-full bg-cardamom/15 px-2.5 py-1 text-[11px] font-bold text-cardamom">
+        <div className="flex items-center gap-1 rounded-full bg-cardamom/15 px-2.5 py-0.5 text-[11px] font-bold text-cardamom">
           <Clock className="h-3 w-3" />
           ETA {preview.eta_minutes ?? "--"} min
         </div>
@@ -131,7 +131,7 @@ export function HighValueWarningCard({
   onCancel,
 }: HighValueWarningCardProps) {
   return (
-    <div className="animate-fade-up mt-3 rounded-2xl border border-turmeric/45 bg-gradient-to-br from-turmeric-soft/75 via-surface to-surface p-4 text-xs shadow-warm">
+    <div className="animate-fade-up mt-3 w-full max-w-lg rounded-2xl border border-turmeric/45 bg-gradient-to-br from-turmeric-soft/75 via-surface to-surface p-3.5 text-xs shadow-warm">
       <div className="flex items-start gap-2.5">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-turmeric/20 text-turmeric">
           <AlertTriangle className="h-4 w-4" />
@@ -187,7 +187,7 @@ export function BudgetWarningCard({
   onReduce,
 }: BudgetWarningCardProps) {
   return (
-    <div className="animate-fade-up mt-3 rounded-2xl border border-turmeric/40 bg-turmeric-soft/55 p-4 text-xs shadow-warm">
+    <div className="animate-fade-up mt-3 w-full max-w-lg rounded-2xl border border-turmeric/40 bg-turmeric-soft/55 p-3.5 text-xs shadow-warm">
       <div className="flex items-start gap-2.5">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-turmeric/20 text-turmeric">
           <AlertTriangle className="h-4 w-4" />
@@ -254,18 +254,18 @@ export function LiveOrderTrackingCard({
 
   return (
     <div
-      className={`animate-fade-up rounded-2xl border shadow-warm transition-colors ${
+      className={`animate-fade-up w-full rounded-2xl border shadow-warm transition-colors ${
         isCancelled
           ? "border-chili/35 bg-chili-soft/45"
           : isDelivered
             ? "border-cardamom/35 bg-cardamom-soft/45"
             : "border-saffron/40 bg-surface"
-      } ${compact ? "p-3.5" : "p-4"} text-xs`}
+      } ${compact ? "p-3" : "max-w-lg p-3.5"} text-xs`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2.5">
           <span
-            className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+            className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
               isCancelled
                 ? "bg-chili/15 text-chili"
                 : isDelivered

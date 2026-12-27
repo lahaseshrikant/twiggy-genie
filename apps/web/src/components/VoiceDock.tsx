@@ -291,7 +291,7 @@ export function AudioSettingsPopover({
       </button>
 
       {open && (
-        <div className="animate-fade-up absolute right-0 top-full z-40 mt-2 w-72 rounded-2xl border border-line bg-surface p-3.5 shadow-warm-lg">
+        <div className="animate-fade-up absolute right-0 top-full z-50 mt-2 max-h-[calc(100vh-5rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-3.5 shadow-warm-lg">
           <div className="flex items-center justify-between pb-2.5 border-b border-line">
             <div className="flex items-center gap-1.5">
               <Sparkles className="h-3.5 w-3.5 text-saffron" />

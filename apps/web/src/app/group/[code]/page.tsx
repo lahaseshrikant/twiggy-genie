@@ -24,6 +24,16 @@ const API_URL = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000").rep
   ""
 );
 
+const ALLERGEN_LABEL: Record<string, string> = {
+  peanut: "Peanut",
+  tree_nut: "Tree Nut",
+  shellfish: "Shellfish",
+  dairy: "Dairy",
+  gluten: "Gluten",
+  soy: "Soy",
+  egg: "Egg",
+};
+
 interface Toast {
   id: string;
   kind: "success" | "error";
@@ -184,7 +194,7 @@ export default function GroupOrderPage() {
   return (
     <div className="genie-canvas-bg min-h-screen px-4 py-5 text-ink md:px-6">
       {/* Toasts */}
-      <div className="pointer-events-none fixed right-4 top-4 z-50 flex flex-col gap-2">
+      <div className="pointer-events-none fixed right-4 top-4 z-[70] flex flex-col gap-2">
         {toasts.map((t) => (
           <div
             key={t.id}
@@ -206,14 +216,14 @@ export default function GroupOrderPage() {
 
       <div className="mx-auto max-w-3xl space-y-5">
         {/* Mini Brand Header */}
-        <div className="flex items-center justify-between">
+        <div className="relative z-30 flex items-center justify-between">
           <Link href="/" className="transition hover:opacity-90">
             <TwiggyLogo size={36} withWordmark subtitle="Shared Group Table" />
           </Link>
           <ThemeToggle />
         </div>
 
-        <div className="rounded-3xl border border-line bg-surface/90 p-5 shadow-warm-lg backdrop-blur-md sm:p-6">
+        <div className="relative z-0 rounded-3xl border border-line bg-surface/90 p-5 shadow-warm-lg backdrop-blur-md sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -238,7 +248,9 @@ export default function GroupOrderPage() {
                   Guarded by {data.host_name}&apos;s dietary shield:{" "}
                   <strong className="uppercase">{data.host_diet}</strong>
                   {data.host_allergens?.length
-                    ? ` · Blocks ${data.host_allergens.join(", ")}`
+                    ? ` · Blocks ${data.host_allergens
+                        .map((a: string) => ALLERGEN_LABEL[a] || a.replace(/_/g, " "))
+                        .join(", ")}`
                     : " · No allergen blocks"}
                 </span>
               </div>

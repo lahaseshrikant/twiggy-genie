@@ -1429,7 +1429,7 @@ export default function GeniePage() {
                             : "bg-chili-soft text-chili"
                         }`}
                       >
-                        {ord.status}
+                        {String(ord.status).replace(/_/g, " ")}
                       </span>
                     </div>
 
@@ -1468,7 +1468,7 @@ export default function GeniePage() {
   return (
     <div className="genie-canvas-bg flex h-screen flex-col overflow-hidden text-ink">
       {/* Toast Notifications */}
-      <div className="pointer-events-none fixed right-4 top-16 z-50 flex flex-col gap-2">
+      <div className="pointer-events-none fixed right-4 top-16 z-[70] flex flex-col gap-2">
         {toasts.map((t) => (
           <div
             key={t.id}
@@ -1491,7 +1491,7 @@ export default function GeniePage() {
       </div>
 
       {/* Top Navigation */}
-      <header className="flex items-center justify-between gap-2 border-b border-line bg-surface/80 px-3.5 py-2.5 backdrop-blur-xl md:px-5">
+      <header className="relative z-40 flex items-center justify-between gap-2 border-b border-line bg-surface/85 px-3.5 py-2 backdrop-blur-xl md:px-5">
         <div className="flex min-w-0 items-center gap-2.5">
           <TwiggyLogo
             size={38}
@@ -1526,7 +1526,7 @@ export default function GeniePage() {
               <ChevronDown className="h-3 w-3 opacity-60" />
             </button>
             {showPersonaMenu && (
-              <div className="animate-fade-up absolute right-0 top-full z-40 mt-2 w-64 rounded-2xl border border-line bg-surface p-2 shadow-warm-lg">
+              <div className="animate-fade-up absolute right-0 top-full z-50 mt-2 max-h-[calc(100vh-5rem)] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-2 shadow-warm-lg">
                 <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
                   Instant Demo Palates
                 </div>
@@ -1643,7 +1643,7 @@ export default function GeniePage() {
 
       {/* Non-blocking Cold-Start / Offline Banner */}
       {backendStatus === "offline" && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-turmeric/30 bg-turmeric-soft/75 px-5 py-2 text-xs font-medium text-ink">
+        <div className="relative z-30 flex flex-wrap items-center justify-between gap-2 border-b border-turmeric/30 bg-turmeric-soft/75 px-5 py-2 text-xs font-medium text-ink">
           <span className="flex items-center gap-2">
             <WifiOff className="h-4 w-4 shrink-0 text-turmeric" />
             Waking up Twiggy’s kitchens… this can take a few seconds on cold start.
@@ -1660,11 +1660,11 @@ export default function GeniePage() {
       )}
 
       {/* Main Layout */}
-      <div className="flex flex-1 overflow-hidden">
+      <div className="relative z-0 flex flex-1 overflow-hidden">
         {/* Left: Chat Canvas */}
-        <main className="flex flex-1 flex-col overflow-hidden">
+        <main className="relative z-0 flex flex-1 flex-col overflow-hidden">
           {/* Compact Contextual Mood Strip */}
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto border-b border-line bg-surface/45 px-4 py-2 backdrop-blur-sm md:px-5">
+          <div className="no-scrollbar relative z-10 flex items-center gap-2 overflow-x-auto border-b border-line bg-surface/50 px-4 py-1.5 backdrop-blur-sm md:px-5">
             {weatherInfo && (
               <span className="flex shrink-0 items-center gap-1.5 rounded-full border border-sky-500/20 bg-sky-500/10 px-2.5 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
                 {weatherInfo.rainy ? (
@@ -1704,39 +1704,39 @@ export default function GeniePage() {
           </div>
 
           {/* Messages Stream */}
-          <div className="flex-1 space-y-4 overflow-y-auto px-4 py-5 md:px-6">
+          <div className="relative z-0 flex-1 space-y-3.5 overflow-y-auto px-4 py-4 md:px-6">
             {messages.length === 0 && !isBootstrapping && (
-              <div className="animate-fade-up mx-auto mt-3 max-w-2xl sm:mt-8">
-                <div className="relative overflow-hidden rounded-3xl border border-line bg-surface/85 p-6 shadow-warm-lg backdrop-blur-md sm:p-8">
+              <div className="animate-fade-up mx-auto my-auto flex min-h-full max-w-xl items-center justify-center py-2">
+                <div className="relative w-full overflow-hidden rounded-3xl border border-line bg-surface/90 p-5 shadow-warm-lg backdrop-blur-md sm:p-6">
                   {/* Soft decorative glow */}
-                  <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-gradient-to-br from-orange-400/20 to-rose-400/15 blur-3xl" />
-                  <div className="pointer-events-none absolute -bottom-16 -left-16 h-44 w-44 rounded-full bg-gradient-to-tr from-emerald-400/15 to-amber-300/15 blur-3xl" />
+                  <div className="pointer-events-none absolute -right-14 -top-14 h-36 w-36 rounded-full bg-gradient-to-br from-orange-400/20 to-rose-400/15 blur-3xl" />
+                  <div className="pointer-events-none absolute -bottom-14 -left-14 h-36 w-36 rounded-full bg-gradient-to-tr from-emerald-400/15 to-amber-300/15 blur-3xl" />
 
                   <div className="relative flex flex-col items-center text-center">
-                    <div className="animate-float-soft mb-4 rounded-[22px] p-1 shadow-glow">
-                      <TwiggyLogo size={64} animated />
+                    <div className="animate-float-soft mb-3 rounded-[18px] p-0.5 shadow-glow">
+                      <TwiggyLogo size={50} animated />
                     </div>
-                    <div className="inline-flex items-center gap-1.5 rounded-full border border-saffron/25 bg-saffron-soft px-3 py-1 text-[11px] font-bold text-saffron">
+                    <div className="inline-flex items-center gap-1.5 rounded-full border border-saffron/25 bg-saffron-soft px-2.5 py-0.5 text-[10px] font-bold text-saffron">
                       <Sparkles className="h-3 w-3" />
                       {user
-                        ? `Ordered safely in ${user.city} · ${user.diet.toUpperCase()}`
+                        ? `Safe kitchens in ${user.city} · ${user.diet.toUpperCase()}`
                         : "120 Kitchens · 3,000 Dishes · MCP Guarded"}
                     </div>
-                    <h2 className="mt-3 font-display text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
+                    <h2 className="mt-2.5 font-display text-xl font-extrabold tracking-tight text-ink sm:text-2xl">
                       Speak your craving.{" "}
                       <span className="bg-gradient-to-r from-orange-500 via-rose-500 to-amber-500 bg-clip-text text-transparent">
                         We handle the magic.
                       </span>
                     </h2>
-                    <p className="mt-2 max-w-md text-xs leading-relaxed text-ink-secondary sm:text-[13px]">
-                      Chat or tap the mic in English or Hinglish. Genie filters out
+                    <p className="mt-1.5 max-w-md text-xs leading-relaxed text-ink-secondary">
+                      Chat or tap the mic in English or Hinglish. Genie filters
                       allergens, enforces your diet and budget in code, and tracks
                       every order live.
                     </p>
                   </div>
 
                   {/* Creative Craving Bento Grid */}
-                  <div className="relative mt-6 grid gap-2.5 sm:grid-cols-2">
+                  <div className="relative mt-4 grid gap-2 sm:grid-cols-2">
                     {CRAVING_CARDS.map((card) => {
                       const Icon = card.icon;
                       return (
@@ -1744,19 +1744,19 @@ export default function GeniePage() {
                           key={card.title}
                           type="button"
                           onClick={() => void sendMessage(card.prompt)}
-                          className={`group flex items-start gap-3 rounded-2xl border bg-gradient-to-br p-3.5 text-left transition-all hover:-translate-y-0.5 hover:shadow-warm active:translate-y-0 ${card.tone}`}
+                          className={`group flex items-start gap-2.5 rounded-2xl border bg-gradient-to-br p-3 text-left transition-all hover:-translate-y-0.5 hover:shadow-warm active:translate-y-0 ${card.tone}`}
                         >
                           <span
-                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-110 ${card.iconTone}`}
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-110 ${card.iconTone}`}
                           >
-                            <Icon className="h-4 w-4" />
+                            <Icon className="h-3.5 w-3.5" />
                           </span>
                           <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-display text-sm font-bold text-ink">
+                            <div className="flex flex-wrap items-center gap-1">
+                              <span className="font-display text-[13px] font-bold text-ink">
                                 {card.title}
                               </span>
-                              <span className="rounded-full bg-surface/80 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-ink-muted">
+                              <span className="rounded-full bg-surface/85 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-ink-muted">
                                 {card.tag}
                               </span>
                             </div>
@@ -1770,7 +1770,7 @@ export default function GeniePage() {
                   </div>
 
                   {/* Subtle voice invite */}
-                  <div className="relative mt-5 flex flex-wrap items-center justify-center gap-2 text-[11px] text-ink-muted">
+                  <div className="relative mt-4 flex flex-wrap items-center justify-center gap-2 text-[11px] text-ink-muted">
                     <button
                       type="button"
                       onClick={() => void startVoiceInput()}
@@ -1779,8 +1779,8 @@ export default function GeniePage() {
                       <Mic className="h-3.5 w-3.5 text-saffron" />
                       Try Voice Ordering ({voiceLang === "hi-IN" ? "Hinglish" : "English IN"})
                     </button>
-                    <span>·</span>
-                    <span>Live waveform &amp; neural voice replies built in</span>
+                    <span className="hidden sm:inline">·</span>
+                    <span className="hidden sm:inline">Live waveform &amp; neural voice built in</span>
                   </div>
                 </div>
               </div>
@@ -1936,11 +1936,6 @@ export default function GeniePage() {
                             </>
                           )}
                         </button>
-                        {m.modelUsed && (
-                          <span className="ml-auto hidden font-mono text-[10px] text-ink-muted/70 sm:inline">
-                            {m.modelUsed}
-                          </span>
-                        )}
                       </div>
                     )}
                   </div>
@@ -1964,7 +1959,7 @@ export default function GeniePage() {
           </div>
 
           {/* Composer + Live Voice Dock */}
-          <div className="border-t border-line bg-surface/80 px-4 py-3 backdrop-blur-xl md:px-6">
+          <div className="relative z-20 border-t border-line bg-surface/85 px-4 py-2.5 backdrop-blur-xl md:px-6">
             <div className="mx-auto max-w-3xl">
               <VoiceDock
                 listening={isListening}
@@ -2032,14 +2027,14 @@ export default function GeniePage() {
         </main>
 
         {/* Desktop Right Sidebar */}
-        <aside className="hidden w-80 shrink-0 flex-col border-l border-line lg:flex xl:w-96">
+        <aside className="relative z-10 hidden w-80 shrink-0 flex-col border-l border-line lg:flex xl:w-[360px]">
           {sidebarContent}
         </aside>
       </div>
 
       {/* Mobile Basket Slide-Over */}
       {mobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm lg:hidden">
+        <div className="fixed inset-0 z-[60] flex justify-end bg-black/50 backdrop-blur-sm lg:hidden">
           <div className="h-full w-80 max-w-[90vw] border-l border-line bg-surface shadow-2xl">
             {sidebarContent}
           </div>
@@ -2048,7 +2043,7 @@ export default function GeniePage() {
 
       {/* Group Order Kitchen Picker Modal */}
       {showGroupPicker && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
           <div className="animate-fade-up w-full max-w-md rounded-3xl border border-line bg-surface p-5 shadow-warm-lg">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-extrabold text-ink">
@@ -2105,7 +2100,7 @@ export default function GeniePage() {
 
       {/* Profile / Palate Preferences Modal */}
       {showProfileDrawer && user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
           <div className="animate-fade-up w-full max-w-md rounded-3xl border border-line bg-surface p-5 shadow-warm-lg">
             <div className="flex items-center justify-between">
               <h3 className="font-display text-lg font-extrabold text-ink">
@@ -2235,7 +2230,7 @@ export default function GeniePage() {
 
       {/* Auth Modal */}
       {showAuthModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/55 p-4 backdrop-blur-sm">
           <div className="animate-fade-up max-h-[92vh] w-full max-w-md overflow-y-auto rounded-3xl border border-line bg-surface p-5 shadow-warm-lg">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
