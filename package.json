@@ -1,0 +1,27 @@
+{
+  "name": "twiggy-genie",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "db:push": "pnpm --filter @twiggy/api db:push",
+    "db:seed": "pnpm --filter @twiggy/api db:seed",
+    "dev:api": "pnpm --filter @twiggy/api dev",
+    "dev:web": "pnpm --filter @twiggy/shared build && pnpm --filter @twiggy/web dev",
+    "verify:mcp": "tsx scripts/verify-mcp.ts",
+    "evals": "pnpm --filter @twiggy/shared build && tsx scripts/run-evals.ts",
+    "build": "pnpm --filter @twiggy/shared build && pnpm -r build",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.30.0",
+    "@twiggy/shared": "workspace:*",
+    "dotenv": "^16.4.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.5",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3",
+    "vitest": "^5.1.2"
+  }
+}

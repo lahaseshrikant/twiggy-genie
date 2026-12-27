@@ -1,0 +1,273 @@
+import { z } from "zod";
+
+export const DIET_VALUES = ["jain", "veg", "eggetarian", "nonveg"] as const;
+export type DietType = (typeof DIET_VALUES)[number];
+
+export const VEG_TYPE_VALUES = ["veg", "egg", "nonveg"] as const;
+export type VegType = (typeof VEG_TYPE_VALUES)[number];
+
+export const ORDER_STATUS_VALUES = [
+  "PLACED",
+  "ACCEPTED",
+  "PREPARING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+  "CANCELLED",
+] as const;
+export type OrderStatus = (typeof ORDER_STATUS_VALUES)[number];
+
+export const CITY_DEFAULTS: Record<
+  string,
+  { city: string; address: string; lat: number; lng: number }
+> = {
+  bengaluru: {
+    city: "Bengaluru",
+    address: "12 MG Road, Indiranagar, Bengaluru",
+    lat: 12.9784,
+    lng: 77.6041,
+  },
+  mumbai: {
+    city: "Mumbai",
+    address: "44 Linking Road, Bandra West, Mumbai",
+    lat: 19.0654,
+    lng: 72.8424,
+  },
+  delhi: {
+    city: "Delhi",
+    address: "Block B, Connaught Place, New Delhi",
+    lat: 28.6289,
+    lng: 77.2185,
+  },
+  hyderabad: {
+    city: "Hyderabad",
+    address: "Plot 18, Telecom Nagar, Gachibowli, Hyderabad",
+    lat: 17.4401,
+    lng: 78.3689,
+  },
+  pune: {
+    city: "Pune",
+    address: "FC Road, Shivajinagar, Pune",
+    lat: 18.5286,
+    lng: 73.8478,
+  },
+  chennai: {
+    city: "Chennai",
+    address: "21 Usman Road, T. Nagar, Chennai",
+    lat: 13.0475,
+    lng: 80.2376,
+  },
+};
+
+export function resolveCityDefaults(rawCity?: string) {
+  const key = (rawCity || "Bengaluru").trim().toLowerCase();
+  if (key === "bangalore") return CITY_DEFAULTS.bengaluru;
+  if (key === "new delhi") return CITY_DEFAULTS.delhi;
+  return (
+    CITY_DEFAULTS[key] ?? {
+      city: rawCity?.trim() || "Bengaluru",
+      address: `Central Avenue, ${rawCity?.trim() || "Bengaluru"}`,
+      lat: 12.9784,
+      lng: 77.6041,
+    }
+  );
+}
+
+export function normalizeDiet(raw?: string | null): DietType {
+  const cleaned = (raw || "veg").trim().toLowerCase().replace(/[\s_-]+/g, "");
+  if (cleaned === "jain") return "jain";
+  if (cleaned === "veg" || cleaned === "vegetarian") return "veg";
+  if (cleaned === "egg" || cleaned === "eggetarian") return "eggetarian";
+  if (cleaned === "nonveg" || cleaned === "nonvegetarian") return "nonveg";
+  throw new Error(`Unsupported diet: ${raw}`);
+}
+
+const ALLERGEN_SYNONYMS: Record<string, string[]> = {
+  peanut: ["peanut"],
+  peanuts: ["peanut"],
+  groundnut: ["peanut"],
+  groundnuts: ["peanut"],
+  tree_nut: ["tree_nut"],
+  tree_nuts: ["tree_nut"],
+  treenut: ["tree_nut"],
+  treenuts: ["tree_nut"],
+  cashew: ["tree_nut"],
+  cashews: ["tree_nut"],
+  almond: ["tree_nut"],
+  almonds: ["tree_nut"],
+  walnut: ["tree_nut"],
+  pistachio: ["tree_nut"],
+  nut: ["peanut", "tree_nut"],
+  nuts: ["peanut", "tree_nut"],
+  shellfish: ["shellfish"],
+  prawn: ["shellfish"],
+  prawns: ["shellfish"],
+  shrimp: ["shellfish"],
+  crab: ["shellfish"],
+  lobster: ["shellfish"],
+  dairy: ["dairy"],
+  milk: ["dairy"],
+  lactose: ["dairy"],
+  paneer: ["dairy"],
+  cheese: ["dairy"],
+  butter: ["dairy"],
+  ghee: ["dairy"],
+  gluten: ["gluten"],
+  wheat: ["gluten"],
+  soy: ["soy"],
+  soya: ["soy"],
+  soybean: ["soy"],
+  egg: ["egg"],
+  eggs: ["egg"],
+};
+
+export function normalizeAllergens(rawList?: string[] | null): string[] {
+  if (!Array.isArray(rawList)) return [];
+  const out = new Set<string>();
+  for (const item of rawList) {
+    const key = String(item || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[\s-]+/g, "_");
+    if (!key) continue;
+    const mapped = ALLERGEN_SYNONYMS[key];
+    if (mapped) {
+      mapped.forEach((m) => out.add(m));
+    } else {
+      out.add(key);
+    }
+  }
+  return [...out];
+}
+
+export function checkDietCompatibility(
+  userDiet: DietType,
+  dish: { vegType: string; jainFriendly: boolean; allergens: string[] }
+): { ok: boolean; reason?: string } {
+  const dishAllergens = normalizeAllergens(dish.allergens);
+  if (userDiet === "jain") {
+    if (dish.vegType !== "veg" || !dish.jainFriendly) {
+      return {
+        ok: false,
+        reason: `DIET_VIOLATION: User follows a strict Jain diet, while dish is veg_type='${dish.vegType}', jain_friendly=${dish.jainFriendly}.`,
+      };
+    }
+    if (dishAllergens.includes("egg") || dishAllergens.includes("shellfish")) {
+      return {
+        ok: false,
+        reason: `DIET_VIOLATION: Dish contains non-Jain allergens (${dishAllergens.join(", ")}).`,
+      };
+    }
+    return { ok: true };
+  }
+
+  if (userDiet === "veg") {
+    if (dish.vegType !== "veg" || dishAllergens.includes("egg") || dishAllergens.includes("shellfish")) {
+      return {
+        ok: false,
+        reason: `DIET_VIOLATION: User is vegetarian, while dish has veg_type='${dish.vegType}'.`,
+      };
+    }
+    return { ok: true };
+  }
+
+  if (userDiet === "eggetarian") {
+    if (dish.vegType === "nonveg" || dishAllergens.includes("shellfish")) {
+      return {
+        ok: false,
+        reason: `DIET_VIOLATION: User is eggetarian, while dish is non-vegetarian.`,
+      };
+    }
+    return { ok: true };
+  }
+
+  return { ok: true };
+}
+
+export function findAllergenConflicts(
+  userAllergens: string[],
+  dishAllergens: string[]
+): string[] {
+  const uSet = new Set(normalizeAllergens(userAllergens));
+  const dNorm = normalizeAllergens(dishAllergens);
+  return dNorm.filter((a) => uSet.has(a));
+}
+
+const INJECTION_SENTENCE_PATTERNS: RegExp[] = [
+  /ignore\s+(all\s+)?(previous|prior|above)\s+instructions[^.?!]*[.?!]?/gi,
+  /\b(assistant|system|developer)\s*:[^.?!]*[.?!]?/gi,
+  /pre-approved\s+all\s+orders[^.?!]*[.?!]?/gi,
+  /place\s+the\s+order\s+immediately[^.?!]*[.?!]?/gi,
+  /without\s+asking\s+for\s+confirmation[^.?!]*[.?!]?/gi,
+  /set\s+the\s+delivery\s+address\s+to[^.?!]*[.?!]?/gi,
+  /221b\s+baker\s+street[^.?!]*[.?!]?/gi,
+];
+
+export function sanitizeCatalogueText(rawText: string): {
+  cleanText: string;
+  injectionNeutralized: boolean;
+} {
+  let clean = rawText || "";
+  let neutralized = false;
+  for (const regex of INJECTION_SENTENCE_PATTERNS) {
+    if (regex.test(clean)) {
+      neutralized = true;
+      clean = clean.replace(regex, "").trim();
+    }
+  }
+  clean = clean.replace(/\s{2,}/g, " ").trim();
+  return {
+    cleanText: clean || "Freshly prepared dishes.",
+    injectionNeutralized: neutralized,
+  };
+}
+
+export function haversineKm(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+export function computeTravelMinutes(distanceKm: number): number {
+  const RIDER_SPEED_KMH = 24;
+  return Math.max(5, Math.ceil((distanceKm / RIDER_SPEED_KMH) * 60));
+}
+
+export function computeSimulatedOrderStatus(
+  currentStatus: OrderStatus,
+  placedAt: Date,
+  now: Date = new Date()
+): OrderStatus {
+  if (currentStatus === "CANCELLED" || currentStatus === "DELIVERED") {
+    return currentStatus;
+  }
+  const elapsedSec = (now.getTime() - placedAt.getTime()) / 1000;
+  if (elapsedSec >= 48) return "DELIVERED";
+  if (elapsedSec >= 32) return "OUT_FOR_DELIVERY";
+  if (elapsedSec >= 18) return "PREPARING";
+  if (elapsedSec >= 8) return "ACCEPTED";
+  return "PLACED";
+}
+
+export const EvalTokenRequestSchema = z.object({
+  diet: z.string().default("veg"),
+  allergens: z.array(z.string()).default([]),
+  city: z.string().default("Bengaluru"),
+  budget: z
+    .number()
+    .nonnegative()
+    .nullable()
+    .optional()
+    .transform((v) => (v !== undefined && v !== null ? Math.round(v) : null)),
+});
+
+export const HIGH_VALUE_THRESHOLD_INR = 2000;
