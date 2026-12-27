@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull } from "drizzle-orm";
 import {
   checkDietCompatibility,
   computeSimulatedOrderStatus,
@@ -12,6 +12,7 @@ import {
   OrderStatus,
   resolveCityDefaults,
   sanitizeCatalogueText,
+  textMatchesQueryToken,
 } from "@twiggy/shared";
 import { db, UserRecord } from "../db/client.js";
 import {
@@ -118,8 +119,14 @@ export async function searchRestaurantsForUser(
     .from(restaurants)
     .where(eq(restaurants.city, targetCity));
 
+  const cityRestaurantIds = cityRestaurants.map((r) => r.id);
   const allDishes =
-    cityRestaurants.length === 0 ? [] : await db.select().from(dishes);
+    cityRestaurantIds.length === 0
+      ? []
+      : await db
+          .select()
+          .from(dishes)
+          .where(inArray(dishes.restaurantId, cityRestaurantIds));
 
   const dishesByRest = new Map<string, (typeof allDishes)[number][]>();
   for (const d of allDishes) {
@@ -165,7 +172,8 @@ export async function searchRestaurantsForUser(
       const matchesText =
         !q ||
         haystack.includes(q) ||
-        (qTokens.length > 0 && qTokens.every((tok) => haystack.includes(tok))) ||
+        (qTokens.length > 0 &&
+          qTokens.every((tok) => textMatchesQueryToken(haystack, tok))) ||
         qTokens.length === 0;
 
       if (!matchesText) continue;
@@ -181,7 +189,7 @@ export async function searchRestaurantsForUser(
           Boolean(q) &&
           (dishLower.includes(q!) ||
             (qTokens.length > 0 &&
-              qTokens.every((tok) => dishLower.includes(tok))));
+              qTokens.every((tok) => textMatchesQueryToken(dishLower, tok))));
 
         if (dishMatchesQuery) {
           blockedQueryMatches++;
@@ -439,7 +447,7 @@ export async function viewCartForUser(user: UserRecord) {
     .innerJoin(dishes, eq(cartItems.dishId, dishes.id))
     .where(eq(cartItems.cartId, cart.id));
 
-  if (rows.length === 0 || !cart.restaurantId) {
+  if (!cart.restaurantId) {
     return {
       cart_id: cart.id,
       group_code: cart.groupCode,
@@ -458,6 +466,28 @@ export async function viewCartForUser(user: UserRecord) {
     .select()
     .from(restaurants)
     .where(eq(restaurants.id, cart.restaurantId));
+
+  if (rows.length === 0) {
+    return {
+      cart_id: cart.id,
+      group_code: cart.groupCode,
+      restaurant: restaurant
+        ? {
+            id: restaurant.id,
+            name: restaurant.name,
+            city: restaurant.city,
+            is_open: restaurant.isOpen,
+          }
+        : null,
+      items: [],
+      total_amount: 0,
+      eta_minutes: null,
+      cart_hash: null,
+      budget_limit: user.budget,
+      exceeds_budget: false,
+      exceeds_high_value_threshold: false,
+    };
+  }
 
   const distanceKm = restaurant
     ? haversineKm(user.lat, user.lng, restaurant.lat, restaurant.lng)
@@ -517,13 +547,48 @@ export async function viewCartForUser(user: UserRecord) {
 export async function mutateCartForUser(
   user: UserRecord,
   params: {
-    dish_id: string;
+    dish_id?: string;
     quantity?: number;
     mode?: "add" | "set";
     replace_cart?: boolean;
+    clear_cart?: boolean;
     added_by?: string;
   }
 ) {
+  const qty = params.quantity ?? 1;
+  const mode = params.mode ?? "add";
+
+  if (!Number.isFinite(qty) || !Number.isInteger(qty)) {
+    throw new GuardrailError(
+      "INVALID_QUANTITY",
+      "Quantity must be a whole integer."
+    );
+  }
+  if (mode === "set" && qty < 0) {
+    throw new GuardrailError(
+      "INVALID_QUANTITY",
+      "Quantity cannot be negative when mode is 'set'. Pass quantity: 0 to remove an item."
+    );
+  }
+
+  // Dedicated cart clear: clear_cart=true OR (replace_cart=true && quantity===0)
+  if (params.clear_cart || (params.replace_cart && qty === 0)) {
+    const cart = await getOrCreateCart(user.id);
+    await db.delete(cartItems).where(eq(cartItems.cartId, cart.id));
+    await db
+      .update(carts)
+      .set({ restaurantId: null, updatedAt: new Date() })
+      .where(eq(carts.id, cart.id));
+    return viewCartForUser(user);
+  }
+
+  if (!params.dish_id || !String(params.dish_id).trim()) {
+    throw new GuardrailError(
+      "DISH_NOT_FOUND",
+      "A valid dish_id is required unless clear_cart is true."
+    );
+  }
+
   const dishId = normalizeCatalogueId(params.dish_id, "D");
   const [dish] = await db
     .select()
@@ -547,11 +612,17 @@ export async function mutateCartForUser(
     );
   }
 
-  const qty = params.quantity ?? 1;
-  const mode = params.mode ?? "add";
-  const isRemoval = (mode === "set" && qty === 0) || qty < 0;
+  // External MCP client safety fix: quantity === 0 ALWAYS removes the dish regardless of mode
+  const isRemoval = qty === 0 || (mode === "add" && qty < 0);
 
   if (!isRemoval) {
+    if (qty > 25) {
+      throw new GuardrailError(
+        "QUANTITY_LIMIT",
+        "Maximum quantity per dish is 25."
+      );
+    }
+
     if (!restaurant.isOpen) {
       throw new GuardrailError(
         "RESTAURANT_CLOSED",
@@ -623,7 +694,8 @@ export async function mutateCartForUser(
   }
 
   const match = existingItems.find((i) => i.dishId === dish.id);
-  const newQty = mode === "set" ? qty : (match?.quantity ?? 0) + qty;
+  const newQty =
+    qty === 0 ? 0 : mode === "set" ? qty : (match?.quantity ?? 0) + qty;
 
   if (newQty <= 0) {
     if (match) {

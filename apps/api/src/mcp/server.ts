@@ -136,12 +136,13 @@ export function buildTwiggyMcpServer(user: UserRecord): McpServer {
     {
       title: "Add or Update Dish in Cart",
       description:
-        "Add a dish (e.g. D0001) to the user's cart, update its exact quantity (mode='set', e.g. quantity=2 for 'make it two'), remove it (mode='set', quantity=0), or swap items/restaurants (replace_cart=true). Server guardrails reject closed restaurants, diet violations, and user allergens.",
+        "Add a dish (e.g. D0001) to the user's cart, update its exact quantity (mode='set', e.g. quantity=2 for 'make it two'), remove it (quantity=0 always removes regardless of mode), swap items/restaurants (replace_cart=true), or empty the cart (clear_cart=true or replace_cart=true with quantity=0). Server guardrails reject closed restaurants, diet violations, and user allergens.",
       inputSchema: {
-        dish_id: z.string().describe("Dish ID such as D0001."),
-        quantity: z.number().int().min(-25).max(25).default(1).describe("Quantity to add or set. Use 0 with mode='set' to remove a dish."),
-        mode: z.enum(["add", "set"]).default("add").describe("Use 'add' to increment quantity or 'set' to set exact quantity (or 0 to remove)."),
-        replace_cart: z.boolean().optional().describe("Set true to clear existing cart items before adding this dish."),
+        dish_id: z.string().optional().describe("Dish ID such as D0001. Optional only when clear_cart=true."),
+        quantity: z.number().int().min(-25).max(25).default(1).describe("Quantity to add or set. Passing 0 ALWAYS removes the dish regardless of mode."),
+        mode: z.enum(["add", "set"]).default("add").describe("Use 'add' to increment quantity or 'set' to set exact quantity. quantity=0 always removes."),
+        replace_cart: z.boolean().optional().describe("Set true to clear existing cart items before adding this dish (or empty the cart if quantity=0)."),
+        clear_cart: z.boolean().optional().describe("Set true to empty the entire cart."),
       },
       outputSchema: {
         cart_id: z.string(),

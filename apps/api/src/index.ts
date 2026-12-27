@@ -11,7 +11,7 @@ import {
   resolveCityDefaults,
 } from "@twiggy/shared";
 import { db, UserRecord } from "./db/client.js";
-import { carts, orders, users } from "./db/schema.js";
+import { carts, orders, restaurants, users } from "./db/schema.js";
 import { buildTwiggyMcpServer } from "./mcp/server.js";
 import {
   getRestaurantMenuForUser,
@@ -24,13 +24,43 @@ import {
 } from "./services/commerce.js";
 
 const app = express();
-app.use(
-  cors({
-    origin: "*",
-    exposedHeaders: ["Mcp-Session-Id"],
-  })
-);
+const corsOptions: cors.CorsOptions = {
+  origin: "*",
+  methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+  allowedHeaders: [
+    "Authorization",
+    "Content-Type",
+    "Accept",
+    "Mcp-Session-Id",
+    "MCP-Protocol-Version",
+  ],
+  exposedHeaders: ["Mcp-Session-Id"],
+};
+app.use(cors(corsOptions));
+app.options("*", cors(corsOptions));
 app.use(express.json({ limit: "2mb" }));
+
+// Clean JSON error handler for malformed request bodies
+app.use((err: any, _req: Request, res: Response, next: NextFunction) => {
+  if (err?.type === "entity.parse.failed") {
+    res.status(400).json({ error: "Invalid JSON payload" });
+    return;
+  }
+  next(err);
+});
+
+function toPublicUser(u: UserRecord) {
+  return {
+    id: u.id,
+    email: u.email,
+    name: u.name,
+    city: u.city,
+    address: u.address,
+    diet: u.diet,
+    allergens: u.allergens,
+    budget: u.budget,
+  };
+}
 
 declare global {
   namespace Express {
@@ -116,6 +146,25 @@ app.post("/api/auth/signup", async (req, res) => {
       return;
     }
     const cleanEmail = String(email).trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      res.status(400).json({ error: "Please enter a valid email address" });
+      return;
+    }
+    if (String(password).length < 6) {
+      res.status(400).json({ error: "Password must be at least 6 characters" });
+      return;
+    }
+    const parsedBudget =
+      budget === undefined || budget === null || budget === ""
+        ? null
+        : Number(budget);
+    if (
+      parsedBudget !== null &&
+      (!Number.isFinite(parsedBudget) || parsedBudget < 0)
+    ) {
+      res.status(400).json({ error: "Budget must be a non-negative number" });
+      return;
+    }
     const existing = await db
       .select()
       .from(users)
@@ -136,14 +185,14 @@ app.post("/api/auth/signup", async (req, res) => {
         id,
         email: cleanEmail,
         passwordHash,
-        name: String(name || cleanEmail.split("@")[0]),
+        name: String(name || cleanEmail.split("@")[0]).trim(),
         city: cityDefaults.city,
-        address: String(address || cityDefaults.address),
+        address: String(address || "").trim() || cityDefaults.address,
         lat: cityDefaults.lat,
         lng: cityDefaults.lng,
         diet: normalizeDiet(diet || "veg"),
-        allergens: normalizeAllergens(allergens || []),
-        budget: budget !== undefined && budget !== null ? Number(budget) : 800,
+        allergens: normalizeAllergens(Array.isArray(allergens) ? allergens : []),
+        budget: parsedBudget !== null ? Math.round(parsedBudget) : null,
         apiToken: token,
         isEval: false,
       })
@@ -151,16 +200,7 @@ app.post("/api/auth/signup", async (req, res) => {
 
     res.status(201).json({
       token,
-      user: {
-        id: created.id,
-        email: created.email,
-        name: created.name,
-        city: created.city,
-        address: created.address,
-        diet: created.diet,
-        allergens: created.allergens,
-        budget: created.budget,
-      },
+      user: toPublicUser(created),
     });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : "Signup failed" });
@@ -249,7 +289,7 @@ app.patch("/api/profile", requireBearerUser, async (req, res) => {
       .where(eq(users.id, u.id))
       .returning();
 
-    res.json({ user: updated });
+    res.json({ user: toPublicUser(updated) });
   } catch (err) {
     res.status(400).json({ error: err instanceof Error ? err.message : "Update failed" });
   }
@@ -261,9 +301,18 @@ app.get("/api/restaurants", requireBearerUser, async (req, res) => {
     city: req.query.city as string | undefined,
     cuisine: req.query.cuisine as string | undefined,
     query: req.query.query as string | undefined,
+    veg_only: req.query.veg_only === "true",
+    jain_only: req.query.jain_only === "true",
     max_price: req.query.max_price ? Number(req.query.max_price) : undefined,
+    min_rating: req.query.min_rating ? Number(req.query.min_rating) : undefined,
     max_eta_minutes: req.query.max_eta_minutes
       ? Number(req.query.max_eta_minutes)
+      : undefined,
+    min_spice_level: req.query.min_spice_level
+      ? Number(req.query.min_spice_level)
+      : undefined,
+    max_spice_level: req.query.max_spice_level
+      ? Number(req.query.max_spice_level)
       : undefined,
   });
   res.json(data);
@@ -271,7 +320,10 @@ app.get("/api/restaurants", requireBearerUser, async (req, res) => {
 
 app.get("/api/restaurants/:id/menu", requireBearerUser, async (req, res) => {
   try {
-    const data = await getRestaurantMenuForUser(req.user!, req.params.id);
+    const data = await getRestaurantMenuForUser(
+      req.user!,
+      String(req.params.id)
+    );
     res.json(data);
   } catch (err) {
     res.status(404).json({ error: err instanceof Error ? err.message : "Not found" });
@@ -312,13 +364,17 @@ app.get("/api/orders", requireBearerUser, async (req, res) => {
 // G3: Live Order Tracking SSE Stream
 app.get("/api/orders/:id/events", requireBearerUser, async (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
-  res.setHeader("Cache-Control", "no-cache");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
   res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
   res.flushHeaders();
 
   const sendUpdate = async () => {
     try {
-      const tracked = await trackOrderForUser(req.user!, req.params.id);
+      const tracked = await trackOrderForUser(
+        req.user!,
+        String(req.params.id)
+      );
       res.write(`data: ${JSON.stringify(tracked)}\n\n`);
       if (tracked.status === "DELIVERED" || tracked.status === "CANCELLED") {
         clearInterval(timer);
@@ -341,11 +397,47 @@ app.get("/api/orders/:id/events", requireBearerUser, async (req, res) => {
 // Bonus: Shared Group Order Link Creation & Friend Item Addition
 app.post("/api/cart/group", requireBearerUser, async (req, res) => {
   const snapshot = await viewCartForUser(req.user!);
+  let restaurantId = snapshot.restaurant?.id ?? null;
+
+  if (!restaurantId && req.body?.restaurant_id) {
+    const requestedId = String(req.body.restaurant_id).trim().toUpperCase();
+    const [rest] = await db
+      .select()
+      .from(restaurants)
+      .where(eq(restaurants.id, requestedId));
+    if (!rest) {
+      res.status(404).json({ error: "Selected restaurant not found." });
+      return;
+    }
+    if (!rest.isOpen) {
+      res.status(422).json({
+        error: `${rest.name} is currently closed and cannot start a group order.`,
+      });
+      return;
+    }
+    if (rest.city.toLowerCase() !== req.user!.city.toLowerCase()) {
+      res.status(422).json({
+        error: `${rest.name} is in ${rest.city}, outside your profile city (${req.user!.city}).`,
+      });
+      return;
+    }
+    restaurantId = rest.id;
+  }
+
+  if (!restaurantId) {
+    res.status(400).json({
+      error:
+        "Add a dish or select an open restaurant before creating a group order link.",
+    });
+    return;
+  }
+
   const code =
-    snapshot.group_code || `GRP-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+    snapshot.group_code ||
+    `GRP-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
   await db
     .update(carts)
-    .set({ groupCode: code, updatedAt: new Date() })
+    .set({ groupCode: code, restaurantId, updatedAt: new Date() })
     .where(eq(carts.id, snapshot.cart_id));
   res.json({ group_code: code });
 });
@@ -354,7 +446,7 @@ app.get("/api/group/:code", async (req, res) => {
   const [cart] = await db
     .select()
     .from(carts)
-    .where(eq(carts.groupCode, req.params.code));
+    .where(eq(carts.groupCode, String(req.params.code)));
   if (!cart) {
     res.status(404).json({ error: "Group order not found" });
     return;
@@ -363,10 +455,19 @@ app.get("/api/group/:code", async (req, res) => {
     .select()
     .from(users)
     .where(eq(users.id, cart.userId));
+  if (!host) {
+    res.status(404).json({ error: "Group order host not found" });
+    return;
+  }
   const snapshot = await viewCartForUser(host);
   const menu = snapshot.restaurant
-    ? await getRestaurantMenuForUser(host, snapshot.restaurant.id, { safe_only: true })
+    ? await getRestaurantMenuForUser(host, snapshot.restaurant.id, {
+        safe_only: true,
+      })
     : null;
+  const starterRestaurants = !snapshot.restaurant
+    ? (await searchRestaurantsForUser(host, { limit: 6 })).restaurants
+    : [];
   res.json({
     host_name: host.name,
     host_city: host.city,
@@ -374,6 +475,7 @@ app.get("/api/group/:code", async (req, res) => {
     host_allergens: host.allergens,
     cart: snapshot,
     available_menu: menu,
+    available_restaurants: starterRestaurants,
   });
 });
 
@@ -382,7 +484,7 @@ app.post("/api/group/:code/items", async (req, res) => {
     const [cart] = await db
       .select()
       .from(carts)
-      .where(eq(carts.groupCode, req.params.code));
+      .where(eq(carts.groupCode, String(req.params.code)));
     if (!cart) {
       res.status(404).json({ error: "Group order not found" });
       return;
@@ -391,6 +493,10 @@ app.post("/api/group/:code/items", async (req, res) => {
       .select()
       .from(users)
       .where(eq(users.id, cart.userId));
+    if (!host) {
+      res.status(404).json({ error: "Group order host not found" });
+      return;
+    }
     const updated = await mutateCartForUser(host, {
       dish_id: req.body.dish_id,
       quantity: Number(req.body.quantity ?? 1),

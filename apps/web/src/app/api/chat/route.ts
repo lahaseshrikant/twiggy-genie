@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { scrubInternalReplyArtifacts } from "@twiggy/shared";
 import { runGenieTurn, AgentHistoryMessage } from "@twiggy/shared/agent";
 
 export const runtime = "nodejs";
@@ -17,16 +18,24 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  const body = (await req.json()) as {
+  let body: {
     messages: AgentHistoryMessage[];
     userProfile?: any;
     preferenceMemory?: any;
   };
+  try {
+    body = await req.json();
+  } catch {
+    return new Response(JSON.stringify({ error: "Invalid JSON request body" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
 
   const apiBase =
     process.env.API_INTERNAL_URL ||
     process.env.NEXT_PUBLIC_API_URL ||
-    "http://localhost:4000";
+    "http://127.0.0.1:4000";
 
   const encoder = new TextEncoder();
 
@@ -46,16 +55,20 @@ export async function POST(req: NextRequest) {
           onEvent: (ev) => send(ev),
         });
 
-        // Stream reply chunks smoothly for readable progressive UI rendering (G1)
-        const words = result.reply.split(/(\s+)/);
-        let acc = "";
-        for (let i = 0; i < words.length; i += 4) {
-          acc += words.slice(i, i + 4).join("");
-          send({ type: "text_delta", content: acc });
-          await new Promise((r) => setTimeout(r, 14));
+        const cleanReply = scrubInternalReplyArtifacts(result.reply);
+
+        // Only emit text_delta fallback if provider did not stream live SSE tokens
+        if (!result.streamedText && cleanReply) {
+          send({ type: "text_delta", content: cleanReply });
         }
 
-        send({ type: "done", result });
+        send({
+          type: "done",
+          result: {
+            ...result,
+            reply: cleanReply,
+          },
+        });
       } catch (err) {
         send({
           type: "error",
@@ -71,6 +84,7 @@ export async function POST(req: NextRequest) {
     headers: {
       "Content-Type": "application/x-ndjson; charset=utf-8",
       "Cache-Control": "no-cache, no-transform",
+      "X-Accel-Buffering": "no",
     },
   });
 }

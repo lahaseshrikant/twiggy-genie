@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import { Inter } from "next/font/google";
 import "./globals.css";
 
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+
 export const metadata: Metadata = {
-  title: "Twiggy Genie · Order Food over MCP",
-  description: "Safety-first AI food ordering over Streamable HTTP MCP",
+  title: "Twiggy Genie · AI Food Ordering",
+  description:
+    "Order safe, personalized food from any AI assistant with live tracking and built-in dietary protection.",
 };
 
 export default function RootLayout({
@@ -12,8 +16,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen antialiased">{children}</body>
+    <html lang="en" className={inter.variable}>
+      <body className="min-h-screen bg-[#080c14] font-sans text-slate-100 antialiased">
+        {children}
+      </body>
     </html>
   );
 }

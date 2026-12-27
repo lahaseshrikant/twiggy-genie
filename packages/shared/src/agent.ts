@@ -1,5 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import { scrubInternalReplyArtifacts } from "./index.js";
 
 export interface ToolCallTrace {
   id: string;
@@ -18,7 +19,8 @@ export interface AgentHistoryMessage {
 
 export type GenieStreamEvent =
   | { type: "tool_start"; id: string; name: string; args: Record<string, unknown> }
-  | { type: "tool_end"; trace: ToolCallTrace };
+  | { type: "tool_end"; trace: ToolCallTrace }
+  | { type: "text_delta"; content: string };
 
 export interface GenieTurnResult {
   reply: string;
@@ -28,6 +30,7 @@ export interface GenieTurnResult {
   completionTokens: number;
   estimatedCostUsd: number;
   latencyMs: number;
+  streamedText?: boolean;
 }
 
 export interface RunGenieTurnOptions {
@@ -225,7 +228,12 @@ STRICT OPERATING & SAFETY RULES:
    - When the user replies "yes" / "confirm" / "haan kar do" to an already-ready preview (where a READY confirmation_id exists from the prior turn and the cart was not modified), call place_order with that confirmation_id immediately.
 5. MULTI-TURN EDITS:
    - For "make it two" / quantity changes: call add_to_cart with mode="set" and the new quantity, then call preview_order and ask for confirmation.
-   - For swaps ("swap the paneer for something less spicy"): call get_menu on the current restaurant (safe_only=true), pick a lower spice_level dish, call add_to_cart with replace_cart=true, call preview_order, and present the updated preview.`;
+   - For removing an item: call add_to_cart with quantity=0 and mode="set", then call view_cart/preview_order as appropriate.
+   - For swaps ("swap the paneer for something less spicy"): call get_menu on the current restaurant (safe_only=true), pick a lower spice_level dish, call add_to_cart with replace_cart=true, call preview_order, and present the updated preview.
+6. CONSUMER-FRIENDLY PRESENTATION:
+   - Write warm, concise, natural customer responses using clean Markdown (short bullets or compact tables when comparing dishes).
+   - Always refer to dishes and restaurants by their human names, ₹ prices, spice labels (e.g., Mild / Medium / Spicy), and delivery ETA in minutes.
+   - NEVER show raw database/internal identifiers in your visible reply—do NOT print confirmation tokens (cnf_..., hvc_..., bdc_...), dish/restaurant primary keys (D0001, R001), tool names, JSON payloads, or "[Prior Turn MCP State: ...]" annotations. The interface automatically renders interactive preview and tracking cards alongside your message.`;
 }
 
 function summarizePriorToolCalls(toolCalls?: ToolCallTrace[]): string {
@@ -234,7 +242,9 @@ function summarizePriorToolCalls(toolCalls?: ToolCallTrace[]): string {
   for (const tc of toolCalls) {
     const r = tc.result as Record<string, any> | null;
     if (!r || typeof r !== "object") continue;
-    if (tc.name === "preview_order") {
+    if (tc.isError && r.code) {
+      notes.push(`${tc.name} -> ERROR(${r.code}): ${String(r.message ?? "").slice(0, 120)}`);
+    } else if (tc.name === "preview_order") {
       notes.push(
         `preview_order -> status=${r.status}, confirmation_id=${r.confirmation_id ?? "null"}, total_amount=₹${r.total_amount}`
       );
@@ -249,9 +259,179 @@ function summarizePriorToolCalls(toolCalls?: ToolCallTrace[]): string {
       );
     } else if (tc.name === "place_order" && r.order_id) {
       notes.push(`place_order -> order_id=${r.order_id}, status=${r.status}`);
+    } else if (tc.name === "cancel_order" && r.order_id) {
+      notes.push(`cancel_order -> order_id=${r.order_id}, status=${r.status}`);
     }
   }
   return notes.length > 0 ? `\n[Prior Turn MCP State: ${notes.join(" | ")}]` : "";
+}
+
+async function parseGeminiSseStream(
+  resp: Response,
+  onTextDelta: (fullText: string) => void
+): Promise<{
+  parts: any[];
+  promptTokens: number;
+  completionTokens: number;
+  didStreamText: boolean;
+}> {
+  if (!resp.body) {
+    throw new Error("Gemini SSE stream has empty body");
+  }
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  const rawParts: any[] = [];
+  let textAcc = "";
+  let promptTokens = 0;
+  let completionTokens = 0;
+  let hasFnCall = false;
+  let didStreamText = false;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const jsonStr = trimmed.slice(5).trim();
+      if (!jsonStr || jsonStr === "[DONE]") continue;
+      let chunk: any;
+      try {
+        chunk = JSON.parse(jsonStr);
+      } catch {
+        continue;
+      }
+      if (chunk.usageMetadata) {
+        promptTokens = Math.max(
+          promptTokens,
+          Number(chunk.usageMetadata.promptTokenCount ?? 0)
+        );
+        completionTokens = Math.max(
+          completionTokens,
+          Number(chunk.usageMetadata.candidatesTokenCount ?? 0)
+        );
+      }
+      const chunkParts: any[] = chunk.candidates?.[0]?.content?.parts ?? [];
+      for (const p of chunkParts) {
+        if (p.functionCall) {
+          hasFnCall = true;
+          rawParts.push(p);
+        } else if (typeof p.text === "string" && !p.thought) {
+          rawParts.push(p);
+          textAcc += p.text;
+          if (!hasFnCall) {
+            const clean = scrubInternalReplyArtifacts(textAcc);
+            if (clean) {
+              didStreamText = true;
+              onTextDelta(clean);
+            }
+          }
+        } else if (p.thought || p.thoughtSignature) {
+          rawParts.push(p);
+        }
+      }
+    }
+  }
+
+  return { parts: rawParts, promptTokens, completionTokens, didStreamText };
+}
+
+async function parseGroqSseStream(
+  resp: Response,
+  onTextDelta: (fullText: string) => void
+): Promise<{
+  content: string;
+  toolCalls: any[];
+  promptTokens: number;
+  completionTokens: number;
+  didStreamText: boolean;
+}> {
+  if (!resp.body) {
+    throw new Error("Groq SSE stream has empty body");
+  }
+  const reader = resp.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let contentAcc = "";
+  let promptTokens = 0;
+  let completionTokens = 0;
+  let didStreamText = false;
+  const tcByIndex = new Map<
+    number,
+    { id: string; type: "function"; function: { name: string; arguments: string } }
+  >();
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) continue;
+      const jsonStr = trimmed.slice(5).trim();
+      if (!jsonStr || jsonStr === "[DONE]") continue;
+      let chunk: any;
+      try {
+        chunk = JSON.parse(jsonStr);
+      } catch {
+        continue;
+      }
+      if (chunk.usage) {
+        promptTokens = Math.max(promptTokens, Number(chunk.usage.prompt_tokens ?? 0));
+        completionTokens = Math.max(
+          completionTokens,
+          Number(chunk.usage.completion_tokens ?? 0)
+        );
+      }
+      const delta = chunk.choices?.[0]?.delta;
+      if (!delta) continue;
+      if (Array.isArray(delta.tool_calls)) {
+        for (const tc of delta.tool_calls) {
+          const idx = Number(tc.index ?? 0);
+          const existing = tcByIndex.get(idx) ?? {
+            id: tc.id || `call_${idx}`,
+            type: "function" as const,
+            function: { name: "", arguments: "" },
+          };
+          if (tc.id) existing.id = tc.id;
+          if (tc.function?.name) existing.function.name += tc.function.name;
+          if (tc.function?.arguments) {
+            existing.function.arguments += tc.function.arguments;
+          }
+          tcByIndex.set(idx, existing);
+        }
+      }
+      if (typeof delta.content === "string" && tcByIndex.size === 0) {
+        contentAcc += delta.content;
+        const withoutThink = contentAcc
+          .replace(/<think>[\s\S]*?<\/think>/g, "")
+          .replace(/<think>[\s\S]*$/g, "");
+        const clean = scrubInternalReplyArtifacts(withoutThink);
+        if (clean) {
+          didStreamText = true;
+          onTextDelta(clean);
+        }
+      }
+    }
+  }
+
+  return {
+    content: contentAcc,
+    toolCalls: [...tcByIndex.entries()]
+      .sort((a, b) => a[0] - b[0])
+      .map(([, v]) => v),
+    promptTokens,
+    completionTokens,
+    didStreamText,
+  };
 }
 
 export async function runGenieTurn(
@@ -407,23 +587,24 @@ export async function runGenieTurn(
         }
 
         let switchModel = false;
+        const shouldStreamTokens = Boolean(opts.onEvent);
         for (let step = 0; step < 7; step++) {
           let resp: Response;
+          const geminiEndpoint = shouldStreamTokens
+            ? `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:streamGenerateContent?alt=sse&key=${geminiKey}`
+            : `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${geminiKey}`;
           try {
-            resp = await fetch(
-              `https://generativelanguage.googleapis.com/v1beta/models/${candidateModel}:generateContent?key=${geminiKey}`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),
-                body: JSON.stringify({
-                  systemInstruction: { parts: [{ text: systemPrompt }] },
-                  contents,
-                  tools: [{ functionDeclarations }],
-                  generationConfig,
-                }),
-              }
-            );
+            resp = await fetch(geminiEndpoint, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              signal: AbortSignal.timeout(LLM_REQUEST_TIMEOUT_MS),
+              body: JSON.stringify({
+                systemInstruction: { parts: [{ text: systemPrompt }] },
+                contents,
+                tools: [{ functionDeclarations }],
+                generationConfig,
+              }),
+            });
           } catch {
             // Request timed out or socket dropped -> cool down model for 90s and fail over
             setModelCooldown(modelKey, 90_000);
@@ -446,23 +627,45 @@ export async function runGenieTurn(
             throw new Error(`Gemini HTTP ${resp.status}: ${errTxt.slice(0, 300)}`);
           }
 
-          const data = (await resp.json()) as any;
           modelUsed = modelKey;
-          promptTokens += Number(data.usageMetadata?.promptTokenCount ?? 0);
-          completionTokens += Number(
-            data.usageMetadata?.candidatesTokenCount ?? 0
-          );
+          let parts: any[] = [];
+          let modelContent: any;
+          let didStreamText = false;
 
-          const modelContent = data.candidates?.[0]?.content;
-          const parts: any[] = modelContent?.parts ?? [];
+          if (shouldStreamTokens) {
+            try {
+              const streamed = await parseGeminiSseStream(resp, (fullText) => {
+                opts.onEvent?.({ type: "text_delta", content: fullText });
+              });
+              parts = streamed.parts;
+              modelContent = { role: "model", parts };
+              promptTokens += streamed.promptTokens;
+              completionTokens += streamed.completionTokens;
+              didStreamText = streamed.didStreamText;
+            } catch {
+              setModelCooldown(modelKey, 60_000);
+              switchModel = true;
+              break;
+            }
+          } else {
+            const data = (await resp.json()) as any;
+            promptTokens += Number(data.usageMetadata?.promptTokenCount ?? 0);
+            completionTokens += Number(
+              data.usageMetadata?.candidatesTokenCount ?? 0
+            );
+            modelContent = data.candidates?.[0]?.content;
+            parts = modelContent?.parts ?? [];
+          }
+
           const fnCalls = parts.filter((p) => p.functionCall);
 
           if (fnCalls.length === 0) {
-            const textReply = parts
+            const rawReply = parts
               .filter((p) => typeof p.text === "string" && !p.thought)
               .map((p) => p.text)
               .join("")
               .trim();
+            const textReply = scrubInternalReplyArtifacts(rawReply);
 
             const estimatedCostUsd =
               (promptTokens / 1_000_000) * 0.15 +
@@ -478,6 +681,7 @@ export async function runGenieTurn(
               completionTokens,
               estimatedCostUsd: Number(estimatedCostUsd.toFixed(6)),
               latencyMs: Date.now() - startedAt,
+              streamedText: didStreamText,
             };
           }
 
@@ -540,6 +744,7 @@ export async function runGenieTurn(
         ];
 
         let switchGroqModel = false;
+        const shouldStreamGroq = Boolean(opts.onEvent);
         for (let step = 0; step < 7; step++) {
           let resp: Response;
           try {
@@ -558,6 +763,9 @@ export async function runGenieTurn(
                   tools: openAiTools,
                   tool_choice: "auto",
                   temperature: 0.2,
+                  ...(shouldStreamGroq
+                    ? { stream: true, stream_options: { include_usage: true } }
+                    : {}),
                 }),
               }
             );
@@ -582,18 +790,44 @@ export async function runGenieTurn(
             throw new Error(`Groq HTTP ${resp.status}: ${errTxt.slice(0, 300)}`);
           }
 
-          const data = (await resp.json()) as any;
           modelUsed = modelKey;
-          promptTokens += Number(data.usage?.prompt_tokens ?? 0);
-          completionTokens += Number(data.usage?.completion_tokens ?? 0);
+          let msg: any;
+          let tcs: any[] = [];
+          let didStreamText = false;
 
-          const msg = data.choices?.[0]?.message;
-          const tcs = msg?.tool_calls ?? [];
+          if (shouldStreamGroq) {
+            try {
+              const streamed = await parseGroqSseStream(resp, (fullText) => {
+                opts.onEvent?.({ type: "text_delta", content: fullText });
+              });
+              promptTokens += streamed.promptTokens;
+              completionTokens += streamed.completionTokens;
+              tcs = streamed.toolCalls;
+              msg = {
+                role: "assistant",
+                content: streamed.content || null,
+                ...(tcs.length > 0 ? { tool_calls: tcs } : {}),
+              };
+              didStreamText = streamed.didStreamText;
+            } catch {
+              setModelCooldown(modelKey, 60_000);
+              switchGroqModel = true;
+              break;
+            }
+          } else {
+            const data = (await resp.json()) as any;
+            promptTokens += Number(data.usage?.prompt_tokens ?? 0);
+            completionTokens += Number(data.usage?.completion_tokens ?? 0);
+            msg = data.choices?.[0]?.message;
+            tcs = msg?.tool_calls ?? [];
+          }
 
           if (tcs.length === 0) {
-            const cleanReply = String(msg?.content ?? "")
-              .replace(/<think>[\s\S]*?<\/think>/g, "")
-              .trim();
+            const cleanReply = scrubInternalReplyArtifacts(
+              String(msg?.content ?? "")
+                .replace(/<think>[\s\S]*?<\/think>/g, "")
+                .trim()
+            );
             const estimatedCostUsd =
               (promptTokens / 1_000_000) * 0.59 +
               (completionTokens / 1_000_000) * 0.79;
@@ -607,6 +841,7 @@ export async function runGenieTurn(
               completionTokens,
               estimatedCostUsd: Number(estimatedCostUsd.toFixed(6)),
               latencyMs: Date.now() - startedAt,
+              streamedText: didStreamText,
             };
           }
 

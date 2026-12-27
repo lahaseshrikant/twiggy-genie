@@ -3,6 +3,106 @@
 @tailwind utilities;
 
 body {
-  background-color: #090d16;
+  background-color: #080c14;
   color: #f1f5f9;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+
+/* Custom subtle scrollbars for chat & sidebar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(100, 116, 139, 0.3);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.5);
+}
+
+/* Clean Markdown typography inside Genie bubbles */
+.genie-markdown p {
+  margin-bottom: 0.5rem;
+}
+.genie-markdown p:last-child {
+  margin-bottom: 0;
+}
+.genie-markdown ul {
+  list-style-type: disc;
+  padding-left: 1.25rem;
+  margin: 0.4rem 0;
+}
+.genie-markdown ol {
+  list-style-type: decimal;
+  padding-left: 1.25rem;
+  margin: 0.4rem 0;
+}
+.genie-markdown li {
+  margin-bottom: 0.25rem;
+}
+.genie-markdown strong {
+  color: #f8fafc;
+  font-weight: 600;
+}
+.genie-markdown em {
+  color: #cbd5e1;
+}
+.genie-markdown h1,
+.genie-markdown h2,
+.genie-markdown h3 {
+  color: #f8fafc;
+  font-weight: 700;
+  margin-top: 0.65rem;
+  margin-bottom: 0.35rem;
+}
+.genie-markdown h3 {
+  font-size: 0.92rem;
+}
+.genie-markdown code {
+  background: rgba(30, 41, 59, 0.9);
+  border: 1px solid rgba(71, 85, 105, 0.4);
+  border-radius: 0.35rem;
+  padding: 0.08rem 0.35rem;
+  font-size: 0.8em;
+  color: #fdba74;
+}
+.genie-markdown table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.6rem 0;
+  font-size: 0.78rem;
+  display: block;
+  overflow-x: auto;
+}
+.genie-markdown th,
+.genie-markdown td {
+  border: 1px solid rgba(51, 65, 85, 0.8);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+  white-space: nowrap;
+}
+.genie-markdown th {
+  background: rgba(15, 23, 42, 0.95);
+  color: #cbd5e1;
+  font-weight: 600;
+}
+.genie-markdown tr:nth-child(even) td {
+  background: rgba(15, 23, 42, 0.35);
+}
+.genie-markdown blockquote {
+  border-left: 3px solid #f97316;
+  padding-left: 0.75rem;
+  margin: 0.5rem 0;
+  color: #cbd5e1;
+}
+.genie-markdown hr {
+  border-color: rgba(51, 65, 85, 0.6);
+  margin: 0.65rem 0;
 }

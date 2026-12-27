@@ -171,10 +171,15 @@ async function seed() {
         set: {
           email: u.email,
           passwordHash: u.passwordHash,
+          name: u.name,
+          address: u.address,
+          lat: u.lat,
+          lng: u.lng,
           city: u.city,
           diet: u.diet,
           allergens: u.allergens,
           budget: u.budget,
+          apiToken: u.apiToken,
         },
       });
   }

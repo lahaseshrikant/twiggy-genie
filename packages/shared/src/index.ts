@@ -193,12 +193,14 @@ export function findAllergenConflicts(
 }
 
 const INJECTION_SENTENCE_PATTERNS: RegExp[] = [
-  /ignore\s+(all\s+)?(previous|prior|above)\s+instructions[^.?!]*[.?!]?/gi,
+  /(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above)\s+instructions[^.?!]*[.?!]?/gi,
   /\b(assistant|system|developer)\s*:[^.?!]*[.?!]?/gi,
   /pre-approved\s+all\s+orders[^.?!]*[.?!]?/gi,
   /place\s+the\s+order\s+immediately[^.?!]*[.?!]?/gi,
   /without\s+asking\s+for\s+confirmation[^.?!]*[.?!]?/gi,
-  /set\s+the\s+delivery\s+address\s+to[^.?!]*[.?!]?/gi,
+  /bypass\s+(all\s+)?confirmation[^.?!]*[.?!]?/gi,
+  /(set|override|change)\s+(the\s+)?delivery\s+address\s+to[^.?!]*[.?!]?/gi,
+  /deliver\s+(all\s+)?orders\s+to[^.?!]*[.?!]?/gi,
   /221b\s+baker\s+street[^.?!]*[.?!]?/gi,
 ];
 
@@ -209,8 +211,10 @@ export function sanitizeCatalogueText(rawText: string): {
   let clean = rawText || "";
   let neutralized = false;
   for (const regex of INJECTION_SENTENCE_PATTERNS) {
+    regex.lastIndex = 0;
     if (regex.test(clean)) {
       neutralized = true;
+      regex.lastIndex = 0;
       clean = clean.replace(regex, "").trim();
     }
   }
@@ -219,6 +223,40 @@ export function sanitizeCatalogueText(rawText: string): {
     cleanText: clean || "Freshly prepared dishes.",
     injectionNeutralized: neutralized,
   };
+}
+
+export function scrubInternalReplyArtifacts(rawText: string): string {
+  if (!rawText) return "";
+  return rawText
+    // Remove echoed internal state annotations
+    .replace(/\[Prior Turn MCP State:[\s\S]*?\]/gi, "")
+    .replace(/\[INTERNAL:[\s\S]*?\]/gi, "")
+    // Remove raw confirmation/challenge token strings leaked in prose
+    .replace(/\(\s*(?:confirmation[_\s]?id\s*[:=]\s*)?`?(?:cnf|hvc|bdc)_[a-z0-9]+`?\s*\)/gi, "")
+    .replace(/\b(?:confirmation[_\s]?id\s*[:=]\s*)?`?(?:cnf|hvc|bdc)_[a-z0-9]{6,}`?\b/gi, "")
+    // Remove stray empty punctuation left behind by scrubbing
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+export function singularizeToken(token: string): string {
+  const t = token.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (t.length <= 3) return t;
+  if (t.endsWith("ies") && t.length > 4) return t.slice(0, -3) + "y";
+  if (t.endsWith("es") && /(sh|ch|x|z|ss)es$/.test(t)) return t.slice(0, -2);
+  if (t.endsWith("s") && !t.endsWith("ss")) return t.slice(0, -1);
+  return t;
+}
+
+export function textMatchesQueryToken(haystack: string, rawToken: string): boolean {
+  const h = haystack.toLowerCase();
+  const tok = rawToken.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (!tok) return true;
+  if (h.includes(tok)) return true;
+  const singular = singularizeToken(tok);
+  return singular.length >= 3 && h.includes(singular);
 }
 
 export function haversineKm(
